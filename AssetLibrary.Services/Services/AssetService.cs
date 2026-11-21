@@ -2,123 +2,141 @@
 {
     using AssetLibrary.Data;
     using AssetLibrary.Data.Models;
+    using AssetLibrary.Data.Repositories.Contracts;
     using AssetLibrary.Services.Contracts;
     using AssetLibrary.Services.Models;
     using AssetLibrary.Services.Models.Asset;
     using AssetLibrary.Services.Models.Revision;
     using Microsoft.AspNetCore.Mvc.Rendering;
-    using Microsoft.EntityFrameworkCore;
     using Microsoft.Extensions.Logging;
 
     public class AssetService : IAssetService
     {
-        private readonly AssetLibraryDbContext dbContext;
+        //private readonly AssetLibraryDbContext dbContext;
         private readonly IFileStorageService fileStorageService;
         private readonly IThumbnailService thumbnailService;
+        private readonly IProjectRepository projectRepository;
+        private readonly IAssetRepository assetRepository;
+        private readonly IRevisionRepository revisionRepository;
+        private readonly IMaterialRepository materialRepository;
         private readonly ILogger<AssetService> logger;
-        public AssetService(AssetLibraryDbContext dbContext, IFileStorageService fileStorageService, IThumbnailService thumbnailService, ILogger<AssetService> logger)
+        public AssetService(AssetLibraryDbContext dbContext,
+            IFileStorageService fileStorageService,
+            IThumbnailService thumbnailService,
+            IProjectRepository projectRepository,
+            IAssetRepository assetRepository,
+            IRevisionRepository revisionRepository,
+            IMaterialRepository materialRepository,
+            ILogger<AssetService> logger)
         {
-            this.dbContext = dbContext;
-            this.logger = logger;
             this.fileStorageService = fileStorageService;
             this.thumbnailService = thumbnailService;
+            this.assetRepository = assetRepository;
+            this.projectRepository = projectRepository;
+            this.revisionRepository = revisionRepository;
+            this.materialRepository = materialRepository;
+            this.logger = logger;
 
         }
-        public async Task<Asset?> GetAssetDetailsAsync(int assetId)
+        public async Task<AssetDetailsViewModel?> GetAssetDetailsAsync(int assetId, int userId)
         {
-            var asset = await dbContext.Assets
-                .AsNoTracking()
-                .Include(a => a.Project)
-                .Include(a => a.Material)
-                .Include(a => a.Owner)
-                .Include(a => a.CurrentRevision)
-                .Include(a => a.Revisions)
-                    .ThenInclude(r => r.UploadedByUser)
-                .FirstOrDefaultAsync(a => a.AssetId == assetId && !a.IsDeleted);
+            var asset = await assetRepository.GetDetailsForUserAsNoTrackingAsync(assetId, userId);
 
-            return asset;
+            if (asset == null)
+            {
+                return null;
+            }
+
+            return new AssetDetailsViewModel
+            {
+                AssetId = asset.AssetId,
+                AssetName = asset.AssetName,
+                PartNumber = asset.PartNumber,
+                Description = asset.Description,
+                Status = asset.Status,
+                CreatedOn = asset.CreatedOn,
+
+                CurrentRevisionId = asset.CurrentRevisionId,
+                ProjectId = asset.Project != null ? asset.Project.ProjectId : null,
+                ProjectName = asset.Project != null ? asset.Project.ProjectName : null,
+
+                MaterialName = asset.Material != null ? asset.Material.MaterialName : null,
+
+                OwnerName = asset.Owner != null ? $"{asset.Owner.FirstName} {asset.Owner.LastName}" : null,
+
+                CurrentRevisionNumber = asset.CurrentRevision != null ? asset.CurrentRevision.RevisionNumber : null,
+
+                Revisions = asset.Revisions
+                       .OrderByDescending(r => r.RevisionNumber)
+                       .Select(r => new AssetRevisionViewModel
+                       {
+                           RevisionId = r.RevisionId,
+                           RevisionNumber = r.RevisionNumber,
+                           UploadedOn = r.UploadedOn,
+                           FileSizeBytes = r.FileSizeBytes,
+                           ChangeNotes = r.ChangeNotes,
+
+                           UploadedByOwnerName = r.UploadedByUser != null ? $"{r.UploadedByUser.FirstName} {r.UploadedByUser.LastName}" : null
+                       })
+                       .ToList()
+            };
         }
-
-        public async Task<Asset?> GetAssetDetailsAsync(int assetId, int userId)
-        {
-            var asset = await dbContext.Assets
-                .AsNoTracking()
-                .Include(a => a.Project)
-                .Include(a => a.Material)
-                .Include(a => a.Owner)
-                .Include(a => a.CurrentRevision)
-                .Include(a => a.Revisions)
-                    .ThenInclude(r => r.UploadedByUser)
-                .FirstOrDefaultAsync(a => a.AssetId == assetId && a.OwnerId == userId && !a.IsDeleted);
-
-            return asset;
-        }
-
         public async Task<DeleteAssetViewModel?> GetDeleteAssetViewModelAsync(int assetId, int userId)
         {
-            var model = await dbContext.Assets
-                .AsNoTracking()
-                .Where(a => a.AssetId == assetId && a.OwnerId == userId && !a.IsDeleted)
-                .Select(a => new DeleteAssetViewModel
-                {
-                    AssetId = a.AssetId,
-                    AssetName = a.AssetName,
-                    ProjectId = a.ProjectId,
-                    ProjectName = a.Project.ProjectName,
-                    ThumbnailPath = a.CurrentRevision != null ? a.CurrentRevision.ThumbnailPath : null
-                })
-                .FirstOrDefaultAsync();
+            var asset = await assetRepository.GetForDeleteViewModel(assetId, userId);
 
-            return model;
+            if (asset == null)
+            {
+                return null;
+            }
+
+            return new DeleteAssetViewModel
+            {
+                AssetId = asset.AssetId,
+                AssetName = asset.AssetName,
+                ProjectId = asset.ProjectId,
+                ProjectName = asset.Project.ProjectName,
+                ThumbnailPath = asset.CurrentRevision != null ? asset.CurrentRevision.ThumbnailPath : null
+            };
         }
         public async Task<RevisionFileViewModel?> GetRevisionFileAsync(int revisionId, int userId)
         {
-            var revision = await dbContext.Revisions
-                .AsNoTracking()
-                .Where(r => r.RevisionId == revisionId
-                            && r.Asset.OwnerId == userId
-                            && !r.Asset.IsDeleted)
-                .Select(r => new RevisionFileViewModel
-                {
-                    RevisionId = r.RevisionId,
-                    AssetId = r.Asset.AssetId,
-                    FilePath = r.FilePath,
-                    ThumbnailPath = r.ThumbnailPath ?? string.Empty,
-                    OriginalFIleName = r.OriginalFileName,
-                    FileExtension = r.FileExtension
-                })
-                .FirstOrDefaultAsync();
+            var revision = await revisionRepository.GetForUserWithAssetAsync(revisionId, userId);
 
-            return revision;
+            return new RevisionFileViewModel
+            {
+                RevisionId = revision.RevisionId,
+                AssetId = revision.Asset.AssetId,
+                FilePath = revision.FilePath,
+                ThumbnailPath = revision.ThumbnailPath ?? string.Empty,
+                OriginalFIleName = revision.OriginalFileName,
+                FileExtension = revision.FileExtension
+            };
         }
 
         public async Task<RevisionFileViewModel?> GetCurrentRevisionFileAsync(int assetId, int userId)
         {
-            var revision = await dbContext.Revisions
-                .AsNoTracking()
-                .Where(r => r.AssetId == assetId
-                            && r.Asset.OwnerId == userId
-                            && !r.Asset.IsDeleted
-                            && r.RevisionId == r.Asset.CurrentRevisionId)
-                .Select(r => new RevisionFileViewModel
-                {
-                    RevisionId = r.RevisionId,
-                    AssetId = r.AssetId,
-                    FilePath = r.FilePath,
-                    ThumbnailPath = r.ThumbnailPath ?? string.Empty,
-                    OriginalFIleName = r.OriginalFileName,
-                    FileExtension = r.FileExtension
-                })
-                .FirstOrDefaultAsync();
+            var revision = await revisionRepository.GetCurrentForAssetUserAsNoTrackingAsync(assetId, userId);
 
-            return revision;
+            if (revision == null)
+            {
+                return null;
+            }
+
+            return new RevisionFileViewModel
+            {
+                RevisionId = revision.RevisionId,
+                AssetId = revision.AssetId,
+                FilePath = revision.FilePath,
+                ThumbnailPath = revision.ThumbnailPath ?? string.Empty,
+                OriginalFIleName = revision.OriginalFileName,
+                FileExtension = revision.FileExtension
+            };
         }
 
         public async Task<string?> DeleteRevisionAsync(int revisionId, int userId)
         {
-            var revision = await dbContext.Revisions
-                .Include(r => r.Asset)
-                .FirstOrDefaultAsync(r => r.RevisionId == revisionId && r.Asset.OwnerId == userId && !r.Asset.IsDeleted);
+            var revision = await revisionRepository.GetForUserWithAssetAsync(revisionId, userId);
 
             if (revision == null)
             {
@@ -130,46 +148,40 @@
 
             if (asset.CurrentRevisionId == revision.RevisionId)
             {
-                var previousRevision = await dbContext.Revisions
-                    .Where(r =>
-                        r.AssetId == asset.AssetId &&
-                        r.RevisionId != revisionId)
-                    .OrderByDescending(r => r.RevisionNumber)
-                    .FirstOrDefaultAsync();
+                var previousRevision = await revisionRepository.GetPreviousForAssetAsync(asset.AssetId, revisionId);
 
                 asset.CurrentRevision = previousRevision;
                 asset.CurrentRevisionId = previousRevision?.RevisionId;
             }
 
-            dbContext.Revisions.Remove(revision);
-            await dbContext.SaveChangesAsync();
+            revisionRepository.Remove(revision);
+
+            await revisionRepository.SaveChangesAsync();
 
             return filePath;
         }
 
         public async Task<AddRevisionViewModel?> GetAddRevisionViewModelAsync(int assetId, int userId)
         {
+            var asset = await assetRepository.GetForUserAsNoTrackingAsync(assetId, userId);
 
-            return await dbContext.Assets
-                 .AsNoTracking()
-                 .Where(a => a.AssetId == assetId && a.OwnerId == userId && !a.IsDeleted)
-                 .Select(a => new AddRevisionViewModel
-                 {
-                     AssetId = a.AssetId,
-                     ProjectId = a.ProjectId,
-                     AssetName = a.AssetName,
-                     NextRevisionNumber = (a.Revisions.Max(r => (int?)r.RevisionNumber) ?? 0) + 1
-                 })
-                 .FirstOrDefaultAsync();
+            if (asset == null)
+            {
+                return null;
+            }
+
+            return new AddRevisionViewModel
+            {
+                AssetId = asset.AssetId,
+                ProjectId = asset.ProjectId,
+                AssetName = asset.AssetName,
+                NextRevisionNumber = (asset.Revisions.Max(r => (int?)r.RevisionNumber) ?? 0) + 1
+            };
         }
 
         public async Task<bool> CreateRevisionAsync(AddRevisionViewModel model, ThumbnailUpload? thumbnail, int userId)
         {
-            var asset = await dbContext.Assets
-                .FirstOrDefaultAsync(a =>
-                    a.AssetId == model.AssetId &&
-                    a.OwnerId == userId &&
-                    !a.IsDeleted);
+            var asset = await assetRepository.GetForUserAsync(model.AssetId, userId);
 
             if (asset == null)
             {
@@ -193,14 +205,14 @@
                 ChangeNotes = model.ChangeNotes
             };
 
-            dbContext.Revisions.Add(revision);
+            revisionRepository.Add(revision);
 
             asset.CurrentRevision = revision;
             asset.UpdatedOn = DateTime.UtcNow;
 
             try
             {
-                await dbContext.SaveChangesAsync();
+                await revisionRepository.SaveChangesAsync();
 
                 if (thumbnail != null)
                 {
@@ -218,58 +230,61 @@
 
         public async Task<EditAssetViewModel?> GetEditFormAsync(int assetId, int userId)
         {
-            var result = await dbContext.Assets
-                .AsNoTracking()
-                .Where(a => a.AssetId == assetId && a.OwnerId == userId && !a.IsDeleted)
-                .Select(a => new EditAssetViewModel
-                {
-                    AssetId = a.AssetId,
-                    AssetName = a.AssetName,
-                    Description = a.Description,
-                    MaterialId = a.MaterialId,
-                    PartNumber = a.PartNumber,
-                    ProjectId = a.ProjectId
-                })
-                .FirstOrDefaultAsync();
+            var asset = await assetRepository.GetForUserAsNoTrackingAsync(assetId, userId);
+
+            if (asset == null)
+            {
+                return null;
+            }
+
+            var result = new EditAssetViewModel
+            {
+                AssetId = asset.AssetId,
+                AssetName = asset.AssetName,
+                Description = asset.Description,
+                MaterialId = asset.MaterialId,
+                PartNumber = asset.PartNumber,
+                ProjectId = asset.ProjectId
+            };
 
             if (result == null)
             {
                 return null;
             }
 
-            result.Materials = await dbContext.Materials
+            var materials = await materialRepository.GetAllAsync();
+            var projects = await projectRepository.GetAllAsync();
+
+            result.Materials = materials
                 .Select(m => new SelectListItem
                 {
                     Value = m.MaterialId.ToString(),
                     Text = m.MaterialName
                 })
-                .ToListAsync();
+                .ToList();
 
-            result.Projects = await dbContext.Projects
+            result.Projects = projects
                 .Where(p => p.OwnerId == userId && !p.IsDeleted)
                 .Select(p => new SelectListItem
                 {
                     Value = p.ProjectId.ToString(),
                     Text = p.ProjectName
-                })
-                .ToListAsync();
+                });
 
             return result;
         }
 
         public async Task<bool> EditAsync(EditAssetViewModel model, int userId)
         {
-            var asset = await dbContext.Assets
-                .Where(a => a.AssetId == model.AssetId && a.OwnerId == userId && !a.IsDeleted)
-                .FirstOrDefaultAsync();
+
+            var asset = await assetRepository.GetForUserAsync(model.AssetId, userId);
 
             if (asset == null)
             {
                 return false;
             }
 
-            bool projectExist = await dbContext.Projects
-                .AnyAsync(p => p.ProjectId == model.ProjectId && p.OwnerId == userId && !p.IsDeleted);
+            bool projectExist = await projectRepository.ExistsAndBelongsToUserAsync(model.ProjectId, userId);
 
             if (!projectExist)
             {
@@ -283,57 +298,50 @@
             asset.ProjectId = model.ProjectId;
             asset.UpdatedOn = DateTime.UtcNow;
 
-            await dbContext.SaveChangesAsync();
+            await assetRepository.SaveChangesAsync();
             return true;
         }
 
         public async Task<IEnumerable<SelectListItem>> GetMaterialsAsync()
         {
-            var result = await dbContext.Materials
-                .AsNoTracking()
-                .Select(m => new SelectListItem
-                {
-                    Value = m.MaterialId.ToString(),
-                    Text = m.MaterialName
-                })
-                .ToListAsync();
+            var materials = await materialRepository.GetAllAsync();
 
-            return result;
+            return materials.Select(m => new SelectListItem
+            {
+                Value = m.MaterialId.ToString(),
+                Text = m.MaterialName
+            });
         }
 
         public async Task<IEnumerable<SelectListItem>> GetProjectsAsync()
         {
-            var result = await dbContext.Projects
-                .AsNoTracking()
-                .Select(p => new SelectListItem
-                {
-                    Value = p.ProjectId.ToString(),
-                    Text = p.ProjectName
-                })
-                .ToListAsync();
+            var projects = await projectRepository.GetAllAsync();
 
-            return result;
+            return projects.Select(p => new SelectListItem
+            {
+                Value = p.ProjectId.ToString(),
+                Text = p.ProjectName
+            });
         }
 
         public async Task<ReplaceAssetFileViewModel?> GetReplaceAssetFileViewModelAsync(int assetId, int userId)
         {
-            var result = await dbContext.Assets
-                .AsNoTracking()
-                .Where(a => a.AssetId == assetId && a.OwnerId == userId && !a.IsDeleted)
-                .Select(a => new ReplaceAssetFileViewModel
-                {
-                    AssetId = a.AssetId,
-                    AssetName = a.AssetName
-                })
-                .FirstOrDefaultAsync();
+            var asset = await assetRepository.GetForUserAsync(assetId, userId);
 
-            return result;
+            if (asset == null)
+            {
+                return null;
+            }
+
+            return new ReplaceAssetFileViewModel
+            {
+                AssetId = asset.AssetId,
+                AssetName = asset.AssetName
+            };
         }
         public async Task<bool> ReplaceAssetFileAsync(int assetId, int userId, ReplaceAssetFileViewModel model, ThumbnailUpload? thumbnail)
         {
-            var asset = await dbContext.Assets
-                .Include(a => a.Revisions)
-                .FirstOrDefaultAsync(a => a.AssetId == assetId && a.OwnerId == userId && !a.IsDeleted);
+            var asset = await assetRepository.GetWithRevisionsForUserAsync(assetId, userId);
 
             if (asset == null)
             {
@@ -354,9 +362,9 @@
             try
             {
                 asset.CurrentRevisionId = null;
-                await dbContext.SaveChangesAsync();
+                await assetRepository.SaveChangesAsync();
 
-                dbContext.Revisions.RemoveRange(asset.Revisions);
+                revisionRepository.RemoveRange(asset.Revisions);
 
                 var revision = new Revision
                 {
@@ -371,11 +379,12 @@
                     ChangeNotes = "Initial revision [File Replaced]"
                 };
 
-                dbContext.Revisions.Add(revision);
+                revisionRepository.Add(revision);
+
                 asset.CurrentRevision = revision;
                 asset.UpdatedOn = DateTime.UtcNow;
 
-                await dbContext.SaveChangesAsync();
+                await revisionRepository.SaveChangesAsync();
 
                 if (thumbnail != null)
                 {
@@ -401,11 +410,9 @@
             return true;
         }
 
-        public async Task<bool> DeleteAssetPermanently(int id, int userId)
+        public async Task<bool> DeleteAssetPermanently(int assetId, int userId)
         {
-            var asset = await dbContext.Assets
-                .Include(a => a.Revisions)
-                .FirstOrDefaultAsync(a => a.AssetId == id && a.OwnerId == userId && !a.IsDeleted);
+            var asset = await assetRepository.GetWithRevisionsForUserAsync(assetId, userId);
 
             if (asset == null)
             {
@@ -422,11 +429,13 @@
                 .ToList();
 
             asset.CurrentRevisionId = null;
-            await dbContext.SaveChangesAsync();
+            await assetRepository.SaveChangesAsync();
+            revisionRepository.RemoveRange(asset.Revisions);
+            assetRepository.Remove(asset);
 
-            dbContext.Revisions.RemoveRange(asset.Revisions);
-            dbContext.Assets.Remove(asset);
-            await dbContext.SaveChangesAsync();
+
+            await assetRepository.SaveChangesAsync();
+
 
             foreach (var path in filePaths)
             {
@@ -444,10 +453,7 @@
         // Methods
         private async Task<int> GetNextRevisionNumberAsync(int assetId)
         {
-            int? max = await dbContext.Revisions
-                .Where(r => r.AssetId == assetId)
-                .MaxAsync(r => (int?)r.RevisionNumber);
-
+            int? max = await revisionRepository.GetNextRevisionNumberAsync(assetId);
             return (max ?? 0) + 1;
         }
         private async Task TrySaveThumbnailAsync(ThumbnailUpload? thumbnail, Revision revision)

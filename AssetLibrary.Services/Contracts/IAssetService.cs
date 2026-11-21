@@ -1,6 +1,5 @@
 ﻿namespace AssetLibrary.Services.Contracts
 {
-    using AssetLibrary.Data.Models;
     using AssetLibrary.Services.Models;
     using AssetLibrary.Services.Models.Asset;
     using AssetLibrary.Services.Models.Revision;
@@ -8,8 +7,7 @@
 
     public interface IAssetService
     {
-        public Task<Asset?> GetAssetDetailsAsync(int assetId);
-        public Task<Asset?> GetAssetDetailsAsync(int assetId, int userId);
+        public Task<AssetDetailsViewModel?> GetAssetDetailsAsync(int assetId, int userId);
         public Task<DeleteAssetViewModel?> GetDeleteAssetViewModelAsync(int assetId, int userId);
         public Task<RevisionFileViewModel?> GetRevisionFileAsync(int revisionId, int userId);
         public Task<RevisionFileViewModel?> GetCurrentRevisionFileAsync(int assetId, int userId);

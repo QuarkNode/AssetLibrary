@@ -1,6 +1,8 @@
 ﻿
 namespace AssetLibrary.Extensions
 {
+    using AssetLibrary.Data.Repositories;
+    using AssetLibrary.Data.Repositories.Contracts;
     using AssetLibrary.Services.Contracts;
     using AssetLibrary.Services.Services;
 
@@ -17,6 +19,11 @@ namespace AssetLibrary.Extensions
             services.AddScoped<IHomeService, HomeService>();
             services.AddScoped<ITrashService, TrashService>();
             services.AddScoped<IThumbnailService, ThumbnailService>();
+
+            services.AddScoped<IAssetRepository, AssetRepository>();
+            services.AddScoped<IRevisionRepository, RevisionRepository>();
+            services.AddScoped<IMaterialRepository, MaterialRepository>();
+            services.AddScoped<IProjectRepository, ProjectRepository>();
 
             services.AddSingleton<IThumbnailRendererService, PlaywrightThumbnailGenerator>();
 

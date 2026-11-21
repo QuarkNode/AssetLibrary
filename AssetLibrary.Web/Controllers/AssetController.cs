@@ -29,7 +29,7 @@ namespace AssetLibrary.Controllers
         public async Task<IActionResult> Details(int id) // id = Asset Id
         {
 
-            var asset = await assetService.GetAssetDetailsAsync(id);
+            var asset = await assetService.GetAssetDetailsAsync(id, User.GetRequiredUserId());
 
             if (asset == null)
             {
@@ -151,6 +151,8 @@ namespace AssetLibrary.Controllers
             {
                 model.Materials = await assetService.GetMaterialsAsync();
                 model.Projects = await assetService.GetProjectsAsync();
+
+                return View(model);
             }
 
             bool success = await assetService.EditAsync(model, User.GetRequiredUserId());
