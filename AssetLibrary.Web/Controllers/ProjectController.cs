@@ -24,9 +24,7 @@
         [HttpGet]
         public async Task<IActionResult> GetProjectModelPaths(int id)
         {
-            var modelPaths = await projectService.GetProjectModelPathsAsync(
-                id,
-                User.GetRequiredUserId());
+            var modelPaths = await projectService.GetProjectModelPathsAsync(id, User.GetRequiredUserId());
 
             if (modelPaths == null)
             {
@@ -40,9 +38,7 @@
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> UpdateProjectThumbnail(int projectId, IFormFile? thumbnail)
         {
-            var modelPaths = await projectService.GetProjectModelPathsAsync(
-                projectId,
-                User.GetRequiredUserId());
+            var modelPaths = await projectService.GetProjectModelPathsAsync(projectId, User.GetRequiredUserId());
 
             if (modelPaths == null)
             {
@@ -149,7 +145,7 @@
         [HttpGet]
         public async Task<IActionResult> Upload()
         {
-            var viewModel = await projectService.GetAssetUploadViewModelAsync();
+            var viewModel = await projectService.GetUploadAssetViewModelAsync();
 
             return View(viewModel);
         }

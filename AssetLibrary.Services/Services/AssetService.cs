@@ -105,7 +105,7 @@
 
             return new RevisionFileViewModel
             {
-                RevisionId = revision.RevisionId,
+                RevisionId = revision.RevisionId!,
                 AssetId = revision.Asset.AssetId,
                 FilePath = revision.FilePath,
                 ThumbnailPath = revision.ThumbnailPath ?? string.Empty,
@@ -253,7 +253,7 @@
             }
 
             var materials = await materialRepository.GetAllAsync();
-            var projects = await projectRepository.GetAllAsync();
+            var projects = await projectRepository.GetAllExistingAsync();
 
             result.Materials = materials
                 .Select(m => new SelectListItem
@@ -315,7 +315,7 @@
 
         public async Task<IEnumerable<SelectListItem>> GetProjectsAsync()
         {
-            var projects = await projectRepository.GetAllAsync();
+            var projects = await projectRepository.GetAllExistingAsync();
 
             return projects.Select(p => new SelectListItem
             {

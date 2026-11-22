@@ -1,10 +1,9 @@
 ﻿namespace AssetLibrary.Services.Services
 {
-    using AssetLibrary.Data;
     using AssetLibrary.Data.Exceptions;
     using AssetLibrary.Data.Models;
     using AssetLibrary.Data.Models.Enum;
-
+    using AssetLibrary.Data.Repositories.Contracts;
     using AssetLibrary.Services.Contracts;
     using AssetLibrary.Services.Models;
     using AssetLibrary.Services.Models.Asset;
@@ -17,84 +16,111 @@
 
     public class ProjectService : IProjectService
     {
-        private readonly AssetLibraryDbContext dbContext;
         private readonly IFileStorageService fileStorageService;
+        private readonly IProjectRepository projectRepository;
+        private readonly IAssetRepository assetRepository;
+        private readonly IRevisionRepository revisionRepository;
+        private readonly IMaterialRepository materialRepository;
         private readonly IThumbnailService thumbnailService;
         private readonly ILogger<ProjectService> logger;
 
-        public ProjectService(AssetLibraryDbContext dbContext, ILogger<ProjectService> logger, IFileStorageService fileStorageService, IThumbnailService thumbnailService)
+        public ProjectService(
+            ILogger<ProjectService> logger,
+            IFileStorageService fileStorageService,
+            IProjectRepository projectRepository,
+            IAssetRepository assetRepository,
+            IRevisionRepository revisionRepository,
+            IMaterialRepository materialRepository,
+            IThumbnailService thumbnailService
+            )
         {
-            this.dbContext = dbContext;
             this.logger = logger;
             this.fileStorageService = fileStorageService;
+            this.materialRepository = materialRepository;
+            this.projectRepository = projectRepository;
+            this.assetRepository = assetRepository;
+            this.revisionRepository = revisionRepository;
             this.thumbnailService = thumbnailService;
         }
 
+        // Test the implemented repositories <-- To-Do
+
         public async Task<ProjectDetailsViewModel?> GetDetailsAsync(int projectId)
         {
-            var projectViewModel = await dbContext.Projects
-                .Where(p => p.ProjectId == projectId && !p.IsDeleted)
-                .Select(p => new ProjectDetailsViewModel
-                {
-                    ProjectId = p.ProjectId,
-                    OwnerId = p.OwnerId,
-                    ProjectName = p.ProjectName,
-                    Description = p.Description,
-                    OwnerFirstName = p.Owner.FirstName,
-                    OwnerLastName = p.Owner.LastName,
-                    CreatedOn = p.CreatedOn,
-                    Status = p.Status,
-                    Assets = p.Assets
-                        .Where(a => !a.IsDeleted)
-                        .Select(a => new AssetCardViewModel
-                        {
-                            AssetId = a.AssetId,
-                            PartNumber = a.PartNumber,
-                            AssetName = a.AssetName,
-                            Status = a.Status,
-                            MaterialName = a.Material.MaterialName,
-                            CurrentRevisionNumber = a.CurrentRevision.RevisionNumber,
-                            ThumbnailPath = a.CurrentRevision.ThumbnailPath,
-                            IsDeleted = false
-                        })
-                        .ToList()
-                })
-                .FirstOrDefaultAsync();
+            var project = await projectRepository.GetDetailsByIdAsync(projectId);
 
-            return projectViewModel;
-        }
-
-        public async Task<UploadAssetViewModel> GetAssetUploadViewModelAsync()
-        {
-            var viewModel = new UploadAssetViewModel
+            if (project == null)
             {
-                Projects = await dbContext.Projects
-                .AsNoTracking()
-                .Select(p => new SelectListItem { Value = p.ProjectId.ToString(), Text = p.ProjectName })
-                .ToListAsync(),
+                return null;
+            }
 
-                Materials = await dbContext.Materials
-                .AsNoTracking()
-                .Select(m => new SelectListItem { Value = m.MaterialId.ToString(), Text = m.MaterialName })
-                .ToListAsync()
+            if (project.Assets == null)
+            {
+                throw new Exception("Project.Assets is null");
+            }
+
+            if (project.Assets.Any(a => a == null))
+            {
+                throw new Exception("Project.Assets contains a null asset");
+            }
+
+            var model = new ProjectDetailsViewModel
+            {
+                ProjectId = project.ProjectId,
+                OwnerId = project.OwnerId,
+                ProjectName = project.ProjectName,
+                Description = project.Description,
+                OwnerFirstName = project.Owner.FirstName,
+                OwnerLastName = project.Owner.LastName,
+                CreatedOn = project.CreatedOn,
+                Status = project.Status,
+
+                Assets = project.Assets
+                .Where(a => !a.IsDeleted)
+                .Select(a => new AssetCardViewModel
+                {
+                    AssetId = a.AssetId,
+                    PartNumber = a.PartNumber,
+                    AssetName = a.AssetName,
+                    Status = a.Status,
+                    MaterialName = a.Material?.MaterialName,
+                    CurrentRevisionNumber = a.CurrentRevision?.RevisionNumber,
+                    ThumbnailPath = a.CurrentRevision?.ThumbnailPath,
+                    IsDeleted = false
+                })
+                .ToList()
             };
 
-            return viewModel;
+            return model;
+        }
+
+        public async Task<UploadAssetViewModel> GetUploadAssetViewModelAsync()
+        {
+            var projects = await projectRepository.GetAllExistingAsync();
+            var materials = await materialRepository.GetAllAsync();
+
+            var model = new UploadAssetViewModel
+            {
+                Projects = projects.Select(p => new SelectListItem { Value = p.ProjectId.ToString(), Text = p.ProjectName }),
+                Materials = materials.Select(m => new SelectListItem { Value = m.MaterialId.ToString(), Text = m.MaterialName })
+            };
+
+            return model;
         }
 
         public async Task<AddAssetViewModel> AddNewAssetUploadViewModelAsync(int routeId, string projectName)
         {
-            var viewModel = new AddAssetViewModel
+            var materials = await materialRepository.GetAllAsync();
+
+            var model = new AddAssetViewModel
             {
                 ProjectId = routeId,
                 ProjectName = projectName,
-                Materials = await dbContext.Materials
-                    .AsNoTracking()
-                    .Select(m => new SelectListItem { Value = m.MaterialId.ToString(), Text = m.MaterialName })
-                    .ToListAsync()
+                Materials = materials
+                .Select(m => new SelectListItem { Value = m.MaterialId.ToString(), Text = m.MaterialName })
             };
 
-            return viewModel;
+            return model;
         }
 
         public async Task ProcessAssetUploadViewModelAsync(AddAssetViewModel model, ThumbnailUpload? thumbnail, int userId)
@@ -112,8 +138,8 @@
                 CreatedOn = DateTime.UtcNow
             };
 
-            dbContext.Assets.Add(asset);
-            await dbContext.SaveChangesAsync();
+            assetRepository.Add(asset);
+            await projectRepository.SaveChangesAsync();
 
             string subFolder = $"assets/{asset.AssetId}";
             string relativeFilePath = await fileStorageService.SaveAsync(model.File, subFolder);
@@ -132,17 +158,17 @@
                 ChangeNotes = "Initial upload"
             };
 
-            dbContext.Revisions.Add(revision);
-            await dbContext.SaveChangesAsync();
+            revisionRepository.Add(revision);
+            await projectRepository.SaveChangesAsync();
 
             asset.CurrentRevisionId = revision.RevisionId;
-            await dbContext.SaveChangesAsync();
+
+            await projectRepository.SaveChangesAsync();
             await TrySaveThumbnailAsync(thumbnail, revision);
         }
         public async Task<int> ProcessAssetUploadViewModelAsync(UploadAssetViewModel viewModel, ThumbnailUpload? thumbnail, int userId)
         {
-            int count = await dbContext.Projects
-                .CountAsync(p => p.OwnerId == userId);
+            int count = await projectRepository.CountByOwnerAsync(userId);
 
             if (count >= ProjectsMaxLength)
             {
@@ -160,17 +186,16 @@
 
                 Project newProject = CreateNewProject(viewModel, userId);
 
-                dbContext.Projects.Add(newProject);
-                await dbContext.SaveChangesAsync();
+                projectRepository.Add(newProject);
+                await projectRepository.SaveChangesAsync();
 
                 projectId = newProject.ProjectId;
             }
             else
             {
-                bool owns = await dbContext.Projects
-                    .AnyAsync(p => p.ProjectId == viewModel.ProjectId && p.OwnerId == userId);
+                bool userOwns = await projectRepository.ExistsAndBelongsToUserAsync(viewModel.ProjectId!.Value, userId);
 
-                if (!owns)
+                if (!userOwns)
                 {
                     throw new InvalidOperationException("Project not found.");
                 }
@@ -180,8 +205,8 @@
 
             Asset newAsset = CreateNewAsset(viewModel, userId, projectId);
 
-            dbContext.Assets.Add(newAsset);
-            await dbContext.SaveChangesAsync();
+            assetRepository.Add(newAsset);
+            await projectRepository.SaveChangesAsync();
 
             // File Creation
 
@@ -193,11 +218,13 @@
 
             Revision revision = CreateNewRevision(viewModel, userId, newAsset, relativeFilePath, extension);
 
-            dbContext.Revisions.Add(revision);
-            await dbContext.SaveChangesAsync();
+            revisionRepository.Add(revision);
+            await projectRepository.SaveChangesAsync();
 
             newAsset.CurrentRevisionId = revision.RevisionId;
-            await dbContext.SaveChangesAsync();
+
+            await projectRepository.SaveChangesAsync();
+
             await TrySaveThumbnailAsync(thumbnail, revision);
 
             return newAsset.ProjectId;
@@ -205,22 +232,19 @@
 
         public async Task<string?> GetProjectNameAsync(int routeProjectId, int userId)
         {
-            string? projectName = await dbContext.Projects
-                .AsNoTracking()
-                .Where(p => p.ProjectId == routeProjectId && p.OwnerId == userId && !p.IsDeleted)
-                .Select(p => p.ProjectName)
-                .FirstOrDefaultAsync();
+            string? projectName = await projectRepository.GetProjectNameAsync(routeProjectId, userId);
+
+            if (projectName == null)
+            {
+                projectName = null;
+            }
 
             return projectName;
         }
 
         public async Task<bool> DeleteProjectAsync(int projectId, int userId)
         {
-            var project = await dbContext.Projects
-                .Include(p => p.Assets)
-                .FirstOrDefaultAsync(p => p.ProjectId == projectId
-                                       && p.OwnerId == userId
-                                       && !p.IsDeleted);
+            var project = await projectRepository.GetByIdAndUserIdAsync(projectId, userId);
 
             if (project == null)
             {
@@ -237,34 +261,30 @@
                 asset.IsDeleted = true;
                 asset.DeletedOn = now;
             }
-            await dbContext.SaveChangesAsync();
+
+            await projectRepository.SaveChangesAsync();
 
             return true;
         }
 
         public async Task<EditProjectViewModel?> GetEditFormAsync(int projectId, int userId)
         {
-            var result = await dbContext.Projects
-                .AsNoTracking()
-                .Where(p => p.ProjectId == projectId && p.OwnerId == userId && !p.IsDeleted)
-                .Select(p => new EditProjectViewModel
-                {
-                    ProjectId = p.ProjectId,
-                    ProjectName = p.ProjectName,
-                    Description = p.Description,
-                    Status = p.Status
-                })
-                .FirstOrDefaultAsync();
+            var project = await projectRepository.GetByIdAndUserIdAsync(projectId, userId);
 
-            return result;
+            var model = new EditProjectViewModel
+            {
+                ProjectId = project.ProjectId,
+                ProjectName = project.ProjectName,
+                Description = project.Description,
+                Status = project.Status
+            };
+
+            return model;
         }
 
         public async Task<bool> EditAsync(EditProjectViewModel model, int userId)
         {
-            var project = await dbContext.Projects
-                .FirstOrDefaultAsync(p => p.ProjectId == model.ProjectId
-                                       && p.OwnerId == userId
-                                       && !p.IsDeleted);
+            var project = await projectRepository.GetByIdAndUserIdAsync(model.ProjectId, userId);
 
             if (project == null)
             {
@@ -276,7 +296,7 @@
             project.UpdatedOn = DateTime.UtcNow;
             project.Status = model.Status;
 
-            await dbContext.SaveChangesAsync();
+            await projectRepository.SaveChangesAsync();
 
             return true;
         }
@@ -298,7 +318,6 @@
                 logger.LogWarning(ex, "Failed to save thumbnail for revision {RevisionId}", revision.RevisionId);
             }
         }
-
         private static Project CreateNewProject(UploadAssetViewModel viewModel, int userId)
         {
             return new()
@@ -341,7 +360,6 @@
                 ChangeNotes = "Initial upload"
             };
         }
-
         public async Task<List<string>?> GetProjectModelPathsAsync(int projectId, int userId)
         {
             var project = await dbContext.Projects

@@ -8,7 +8,7 @@ namespace AssetLibrary.Services.Contracts
     {
         Task<ProjectDetailsViewModel?> GetDetailsAsync(int projectId);
 
-        Task<UploadAssetViewModel> GetAssetUploadViewModelAsync();
+        Task<UploadAssetViewModel> GetUploadAssetViewModelAsync();
 
         Task<AddAssetViewModel> AddNewAssetUploadViewModelAsync(int routeId, string projectName);
 

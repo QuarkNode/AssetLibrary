@@ -33,7 +33,7 @@
 
   <ItemGroup>
     <Folder Include="Areas\Identity\" />
-    <Folder Include="wwwroot\uploads\" />
+    <Folder Include="wwwroot\uploads\projects\" />
   </ItemGroup>
 
 </Project>
