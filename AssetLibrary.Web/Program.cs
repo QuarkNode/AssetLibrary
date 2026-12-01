@@ -3,7 +3,7 @@ namespace AssetLibrary
     using AssetLibrary.Data;
     using AssetLibrary.Data.Models;
     using AssetLibrary.Extensions;
-    using AssetLibrary.Services.Models;
+    using AssetLibrary.Web.Configurations;
     using AssetLibrary.Web.Extensions;
     using AssetLibrary.Web.Infrastructure;
 
@@ -44,17 +44,20 @@ namespace AssetLibrary
                 opt.AccessDeniedPath = "/Account/Login";
             });
 
-            builder.Services.Configure<AppInfoOptions>
+            // Configure the start-up of the application.
+
+            builder.Services.Configure<SeedingOptions>
             (
-                builder.Configuration.GetSection(AppInfoOptions.SectionName)
+                builder.Configuration.GetSection(SeedingOptions.SectionName)
             );
+
 
             WebApplication app = builder.Build();
 
             // Configure the HTTP request pipeline.
             if (!app.Environment.IsDevelopment())
             {
-                app.UseExceptionHandler("/Home/Error");
+                app.UseExceptionHandler("/Error/ServerError");
                 // The default HSTS value is 30 days. You may want to change this for production scenarios, see https://aka.ms/aspnetcore-hsts.
                 app.UseHsts();
             }
@@ -64,26 +67,27 @@ namespace AssetLibrary
                 app.UseDeveloperExceptionPage();
             }
 
+            app.UseStatusCodePagesWithReExecute("/Error/StatusCode", "?statusCode={0}");
+
             app.UseHttpsRedirection();
             app.UseRouting();
 
             app.UseAuthentication();
             app.UseAuthorization();
-
-            //app.MapStaticAssets();
             app.UseCustomStaticFiles(); // Custom static files middleware to handle (.obj, .stl, .fbx) file types.
 
-
+            app.MapControllerRoute(
+                name: "areas",
+                pattern: "{area:exists}/{controller=Dashboard}/{action=Index}/{id?}");
             app.MapControllerRoute(
                 name: "default",
                 pattern: "{controller=Home}/{action=Index}/{id?}");
-
-            //app.Run();
-
             await app.StartAsync();
 
             using (var scope = app.Services.CreateScope())
             {
+                await IdentitySeeder.SeedAsync(scope.ServiceProvider);
+
                 await DbSeeder.SeedAsync(scope.ServiceProvider, app.Urls.First());
             }
 

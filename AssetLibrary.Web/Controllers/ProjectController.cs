@@ -76,7 +76,7 @@
         [HttpGet]
         public async Task<IActionResult> Details(int id, bool updateThumbnail = false)
         {
-            var project = await projectService.GetDetailsAsync(id);
+            var project = await projectService.GetDetailsAsync(id, User.GetRequiredUserId());
 
             if (project == null)
             {
@@ -92,6 +92,7 @@
         // Soft deletes a Project. Preserves the Project in DB for accidental deletion or unsure confirmations.
 
         [HttpPost]
+        [ValidateAntiForgeryToken]
         public async Task<IActionResult> Delete(int id) // id = ProjectId
         {
             bool deleted = await projectService.DeleteProjectAsync(id, User.GetRequiredUserId());
@@ -122,6 +123,7 @@
         }
 
         [HttpPost]
+        [ValidateAntiForgeryToken]
         public async Task<IActionResult> Edit(EditProjectViewModel model)
         {
             if (!ModelState.IsValid)
@@ -145,7 +147,7 @@
         [HttpGet]
         public async Task<IActionResult> Upload()
         {
-            var viewModel = await projectService.GetUploadAssetViewModelAsync();
+            var viewModel = await projectService.GetUploadAssetViewModelAsync(User.GetRequiredUserId());
 
             return View(viewModel);
         }

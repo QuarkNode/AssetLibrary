@@ -26,7 +26,7 @@ namespace AssetLibrary.Controllers
         // Returns a view of an Asset with its information.
 
         [HttpGet]
-        public async Task<IActionResult> Details(int id) // id = Asset Id
+        public async Task<IActionResult> Details(int id, bool updateThumbnail = false) // id = Asset Id
         {
 
             var asset = await assetService.GetAssetDetailsAsync(id, User.GetRequiredUserId());
@@ -35,6 +35,8 @@ namespace AssetLibrary.Controllers
             {
                 return NotFound();
             }
+
+            ViewBag.UpdateThumbnail = updateThumbnail;
 
             return View(asset);
         }
@@ -60,7 +62,7 @@ namespace AssetLibrary.Controllers
                 return NotFound();
             }
 
-            return PhysicalFile(fullPath, "application/octet-stream", revision.OriginalFIleName);
+            return PhysicalFile(fullPath, "application/octet-stream", revision.OriginalFileName);
         }
 
         public async Task<IActionResult> GetModelPreview(int id)
@@ -89,7 +91,7 @@ namespace AssetLibrary.Controllers
             return Json(new
             {
                 revisionId = revision.RevisionId,
-                fileName = revision.OriginalFIleName,
+                fileName = revision.OriginalFileName,
                 extension = revision.FileExtension,
                 url = Url.Action(nameof(PreviewModelFile),
                 new { id = revision.RevisionId })
@@ -150,7 +152,7 @@ namespace AssetLibrary.Controllers
             if (!ModelState.IsValid)
             {
                 model.Materials = await assetService.GetMaterialsAsync();
-                model.Projects = await assetService.GetProjectsAsync();
+                model.Projects = await assetService.GetProjectsAsync(User.GetRequiredUserId());
 
                 return View(model);
             }
@@ -223,7 +225,7 @@ namespace AssetLibrary.Controllers
             }
 
             TempData["SuccessMessage"] = "File has been replaced and previous revisions were removed.";
-            return RedirectToAction("Details", new { id });
+            return RedirectToAction("Details", new { id = model.AssetId, updateThumbnail = true });
         }
 
         // URL: ~/Product/Details/
@@ -272,7 +274,7 @@ namespace AssetLibrary.Controllers
             fileStorage.DeleteFile(filePath);
 
             TempData["SuccessMessage"] = "Revision deleted successfully.";
-            return RedirectToAction("Details", new { id = revision.AssetId });
+            return RedirectToAction(nameof(Details), new { id = revision.AssetId, updateThumbnail = true });
         }
 
         // URL: ~/Asset/Details/Id
@@ -330,7 +332,7 @@ namespace AssetLibrary.Controllers
                 return NotFound();
             }
 
-            return RedirectToAction(nameof(Details), new { id = model.AssetId });
+            return RedirectToAction(nameof(Details), new { id = model.AssetId, updateThumbnail = true });
         }
     }
 }

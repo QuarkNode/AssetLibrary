@@ -1,0 +1,37 @@
+﻿@{
+    var controller = ViewContext.RouteData.Values["controller"]?.ToString();
+    string Active(string name) => controller == name ? "active" : "";
+}
+
+<nav class="admin-nav">
+
+    <a class="@Active("Dashboard")"
+       asp-area="Admin"
+       asp-controller="Dashboard"
+       asp-action="Index">
+        Dashboard
+    </a>
+
+    <a class="@Active("Users")"
+       asp-area="Admin"
+       asp-controller="Users"
+       asp-action="Index">
+        Users
+    </a>
+
+    <span class="admin-nav-unavailable">
+        Roles
+        <span class="coming-soon-badge">Coming soon</span>
+    </span>
+
+    <span class="admin-nav-unavailable">
+        Statistics
+        <span class="coming-soon-badge">Coming soon</span>
+    </span>
+
+    <span class="admin-nav-unavailable">
+        Logs
+        <span class="coming-soon-badge">Coming soon</span>
+    </span>
+
+</nav>

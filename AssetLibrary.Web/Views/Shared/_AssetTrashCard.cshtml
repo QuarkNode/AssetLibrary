@@ -34,7 +34,12 @@
                     <li><hr class="dropdown-divider my-1"></li>
 
                     <li>
-                        <form asp-controller="Trash" asp-action="DeleteAssetPermanently" asp-route-id="@Model.AssetId" method="post" onsubmit="return confirm('Permanently delete this asset? This cannot be undone.');">
+                        <form asp-controller="Trash" 
+                              asp-action="DeleteAssetPermanently" 
+                              asp-route-id="@Model.AssetId" 
+                              asp-route-projectId="@Model.ProjectId" 
+                              method="post" 
+                              onsubmit="return confirm('Permanently delete this asset? This cannot be undone.');">
 
                             <button type="submit" class="dropdown-item text-danger">
                                 Delete permanently

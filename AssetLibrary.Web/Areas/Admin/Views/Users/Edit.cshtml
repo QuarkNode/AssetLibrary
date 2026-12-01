@@ -1,0 +1,160 @@
+﻿@model EditAdminUserViewModel
+@{
+    ViewData["Title"] = "Edit User";
+}
+
+@section Styles {
+    <link rel="stylesheet"
+          href="~/css/admin-dashboard.css"
+          asp-append-version="true" />
+}
+<div class="admin-user-page">
+
+    <!-- Page Header -->
+    <div class="admin-page-header">
+        <div>
+            <h1>Edit User</h1>
+            <p>Update account information for @Model.Username</p>
+        </div>
+
+        <a asp-area="Admin"
+           asp-controller="Users"
+           asp-action="Details"
+           asp-route-id="@Model.Id"
+           class="btn btn-outline-secondary">
+            <i class="bi bi-arrow-left"></i> Back to Details
+        </a>
+    </div>
+
+    <!-- Edit User Form -->
+    <div class="admin-card">
+
+        <div class="mb-4">
+            <h5 class="fw-semibold mb-1">Account Information</h5>
+            <p class="text-muted small mb-0">
+                Edit the user's account and profile details below.
+            </p>
+        </div>
+
+        <form asp-area="Admin"
+              asp-controller="Users"
+              asp-action="Edit"
+              method="post"
+              class="admin-form">
+
+            @Html.AntiForgeryToken()
+
+            <input type="hidden" asp-for="Id" />
+
+            <div asp-validation-summary="ModelOnly"
+                 class="alert alert-danger"
+                 role="alert"></div>
+
+            <div class="row g-3">
+
+                <!-- Username -->
+                <div class="col-md-6">
+                    <label asp-for="Username" class="form-label"></label>
+                    <input asp-for="Username" class="form-control" />
+                    <span asp-validation-for="Username"
+                          class="text-danger small"></span>
+                </div>
+
+                <!-- Email -->
+                <div class="col-md-6">
+                    <label asp-for="Email" class="form-label"></label>
+                    <input asp-for="Email" class="form-control" />
+                    <span asp-validation-for="Email"
+                          class="text-danger small"></span>
+                </div>
+
+                <!-- First Name -->
+                <div class="col-md-6">
+                    <label asp-for="FirstName" class="form-label"></label>
+                    <input asp-for="FirstName" class="form-control" />
+                    <span asp-validation-for="FirstName"
+                          class="text-danger small"></span>
+                </div>
+
+                <!-- Last Name -->
+                <div class="col-md-6">
+                    <label asp-for="LastName" class="form-label"></label>
+                    <input asp-for="LastName" class="form-control" />
+                    <span asp-validation-for="LastName"
+                          class="text-danger small"></span>
+                </div>
+
+                <!-- Date of Birth -->
+                <div class="col-md-6">
+                    <label asp-for="DateOfBirth" class="form-label"></label>
+                    <input asp-for="DateOfBirth"
+                           type="date"
+                           class="form-control" />
+                    <span asp-validation-for="DateOfBirth"
+                          class="text-danger small"></span>
+                </div>
+
+                <!-- Gender -->
+                <div class="col-md-6">
+                    <label asp-for="Gender" class="form-label"></label>
+                    <select asp-for="Gender"
+                            asp-items="Html.GetEnumSelectList<Gender>()"
+                            class="form-select">
+                        <option value="">Select gender</option>
+                    </select>
+                    <span asp-validation-for="Gender"
+                          class="text-danger small"></span>
+                </div>
+
+                <!-- City -->
+                <div class="col-md-6">
+                    <label asp-for="City" class="form-label"></label>
+                    <input asp-for="City" class="form-control" />
+                    <span asp-validation-for="City"
+                          class="text-danger small"></span>
+                </div>
+
+                <!-- Country -->
+                <div class="col-md-6">
+                    <label asp-for="Country" class="form-label"></label>
+                    <input asp-for="Country" class="form-control" />
+                    <span asp-validation-for="Country"
+                          class="text-danger small"></span>
+                </div>
+
+                <!-- Role -->
+                <div class="col-md-6">
+                    <label asp-for="Role" class="form-label"></label>
+                    <select asp-for="Role" class="form-select">
+                        <option value="User">User</option>
+                        <option value="Administrator">Administrator</option>
+                    </select>
+                    <span asp-validation-for="Role"
+                          class="text-danger small"></span>
+                </div>
+
+            </div>
+
+            <!-- Actions -->
+            <div class="admin-form-actions">
+                <button type="submit" class="btn btn-primary">
+                    <i class="bi bi-check-lg"></i> Save Changes
+                </button>
+
+                <a asp-area="Admin"
+                   asp-controller="Users"
+                   asp-action="Details"
+                   asp-route-id="@Model.Id"
+                   class="btn btn-outline-secondary">
+                    Cancel
+                </a>
+            </div>
+
+        </form>
+    </div>
+</div>
+
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

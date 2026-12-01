@@ -1,0 +1,327 @@
+﻿/* ========================================
+   ADMIN DESIGN SYSTEM
+======================================== */
+:root {
+    --admin-sidebar-width: 240px;
+    --admin-sidebar-bg: var(--bs-tertiary-bg);
+    --admin-accent: var(--bs-primary);
+    --admin-page-bg: #f5f6fa;
+    --admin-card-radius: 12px;
+    --admin-card-padding: 1.5rem;
+}
+
+/* ========================================
+   ADMIN GLOBAL
+======================================== */
+
+body.admin {
+    margin: 0;
+    min-height: 100vh;
+    background-color: var(--admin-page-bg);
+}
+
+/* ========================================
+   ADMIN SHELL
+======================================== */
+
+.admin-shell {
+    display: grid;
+    grid-template-columns: var(--admin-sidebar-width) minmax(0, 1fr);
+    min-height: 100vh;
+}
+
+/* ========================================
+   ADMIN SIDEBAR
+======================================== */
+
+.admin-sidebar {
+    position: sticky;
+    top: 0;
+    height: 100vh;
+    overflow-y: auto;
+    padding: 1.25rem 1rem;
+    background: var(--admin-sidebar-bg);
+    border-right: 1px solid var(--bs-border-color);
+}
+
+/* Brand */
+
+.admin-brand {
+    display: block;
+    margin-bottom: 1.5rem;
+    padding: 0 0.5rem;
+    font-size: 1.1rem;
+    font-weight: 600;
+    color: var(--bs-body-color);
+    text-decoration: none;
+}
+
+    .admin-brand:hover {
+        color: var(--admin-accent);
+    }
+
+/* Navigation */
+
+.admin-nav {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+}
+
+    .admin-nav a {
+        padding: 0.55rem 0.75rem;
+        border-radius: 8px;
+        color: var(--bs-secondary-color);
+        text-decoration: none;
+        transition: background-color 0.15s ease, color 0.15s ease;
+    }
+
+        .admin-nav a:hover {
+            background: var(--bs-secondary-bg);
+            color: var(--bs-body-color);
+        }
+
+        .admin-nav a.active {
+            background: var(--admin-accent);
+            color: #fff;
+        }
+
+/* Unavailable navigation items */
+
+.admin-nav-unavailable {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 0.55rem 0.75rem;
+    border-radius: 8px;
+    color: var(--bs-secondary-color);
+    opacity: 0.7;
+    cursor: default;
+}
+
+    .admin-nav-unavailable .coming-soon-badge {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        flex-shrink: 0;
+        font-size: 0.65rem;
+        font-weight: 600;
+        line-height: 1.2;
+        color: var(--bs-secondary-color);
+        background-color: var(--bs-tertiary-bg);
+        border: 1px solid var(--bs-border-color);
+        padding: 3px 7px;
+        border-radius: 20px;
+        white-space: nowrap;
+    }
+
+/* ========================================
+   ADMIN MAIN AREA
+======================================== */
+
+.admin-main {
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+}
+
+/* ========================================
+   ADMIN TOPBAR
+======================================== */
+
+.admin-topbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    min-height: 65px;
+    padding: 0.75rem 2rem;
+    background: var(--bs-body-bg);
+    border-bottom: 1px solid var(--bs-border-color);
+}
+
+    .admin-topbar h1 {
+        font-size: 1.5rem;
+        font-weight: 600;
+        margin: 0;
+    }
+
+    .admin-topbar a {
+        text-decoration: none;
+    }
+
+/* ========================================
+   ADMIN CONTENT
+======================================== */
+
+.admin-content {
+    flex: 1;
+    min-width: 0;
+    padding: 1.5rem 2rem;
+}
+
+/* ========================================
+   ADMIN PAGE HEADER
+======================================== */
+
+.admin-page-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    margin-bottom: 2rem;
+}
+
+    .admin-page-header h1 {
+        font-size: 1.5rem;
+        font-weight: 600;
+        margin-bottom: 0.5rem;
+    }
+
+    .admin-page-header p {
+        color: var(--bs-secondary-color);
+        margin-bottom: 0;
+    }
+
+/* ========================================
+   ADMIN CARDS
+======================================== */
+
+.admin-card {
+    padding: var(--admin-card-padding);
+    background: var(--bs-body-bg);
+    border: 1px solid var(--bs-border-color);
+    border-radius: var(--admin-card-radius);
+}
+
+.admin-card-header {
+    margin-bottom: 1.25rem;
+}
+
+    .admin-card-header h5 {
+        font-weight: 600;
+        margin-bottom: 0.5rem;
+    }
+
+    .admin-card-header p {
+        color: var(--bs-secondary-color);
+        font-size: 0.875rem;
+        margin-bottom: 0;
+    }
+
+/* ========================================
+   ADMIN FORMS
+======================================== */
+
+.admin-form .form-label {
+    font-weight: 500;
+}
+
+.admin-form .form-control,
+.admin-form .form-select {
+    border-radius: 8px;
+}
+
+    .admin-form .form-control:focus,
+    .admin-form .form-select:focus {
+        border-color: var(--admin-accent);
+        box-shadow: 0 0 0 0.2rem rgba(var(--bs-primary-rgb), 0.15);
+    }
+
+.admin-form-actions {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    margin-top: 1.5rem;
+}
+
+/* ========================================
+   ADMIN TABLES
+======================================== */
+
+.admin-table-wrapper {
+    overflow-x: auto;
+    background: var(--bs-body-bg);
+    border: 1px solid var(--bs-border-color);
+    border-radius: var(--admin-card-radius);
+}
+
+.admin-table {
+    margin-bottom: 0;
+}
+
+    .admin-table thead th {
+        background: var(--bs-tertiary-bg);
+        color: var(--bs-secondary-color);
+        font-size: 0.85rem;
+        font-weight: 600;
+        white-space: nowrap;
+    }
+
+    .admin-table td {
+        vertical-align: middle;
+    }
+
+/* ========================================
+   ADMIN ACTIONS
+======================================== */
+
+.admin-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+/* ========================================
+   ADMIN PAGINATION
+======================================== */
+
+.admin-pagination {
+    display: flex;
+    justify-content: center;
+    margin-top: 1.5rem;
+}
+
+/* ========================================
+   RESPONSIVE ADMIN LAYOUT
+======================================== */
+
+@media (max-width: 767.98px) {
+
+    .admin-shell {
+        grid-template-columns: 1fr;
+    }
+
+    .admin-sidebar {
+        position: static;
+        height: auto;
+        border-right: 0;
+        border-bottom: 1px solid var(--bs-border-color);
+    }
+
+    .admin-nav {
+        flex-direction: row;
+        flex-wrap: wrap;
+    }
+
+    .admin-topbar,
+    .admin-content {
+        padding-left: 1rem;
+        padding-right: 1rem;
+    }
+
+    .admin-page-header {
+        align-items: flex-start;
+        flex-direction: column;
+    }
+
+    .admin-card {
+        padding: 1rem;
+    }
+
+    .admin-form-actions {
+        flex-wrap: wrap;
+    }
+}

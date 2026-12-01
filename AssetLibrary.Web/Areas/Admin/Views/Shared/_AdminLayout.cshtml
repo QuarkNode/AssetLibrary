@@ -1,0 +1,54 @@
+﻿
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+
+    <title>@ViewData["Title"] - AssetLibrary Admin</title>
+
+    <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
+
+    <link rel="stylesheet" href="~/css/site-admin.css" asp-append-version="true" />
+
+    @await RenderSectionAsync("Styles", required: false)
+</head>
+
+<body class="admin d-flex flex-column min-vh-100">
+    <div class="admin-shell flex-grow-1">
+        <aside class="admin-sidebar">
+            <a class="admin-brand"
+               asp-area="Admin"
+               asp-controller="Dashboard"
+               asp-action="Index">
+                AssetLibrary Admin
+            </a>
+
+            <partial name="_AdminNav" />
+        </aside>
+
+        <main class="admin-main">
+            <header class="admin-topbar">
+                <h1>@ViewData["Title"]</h1>
+
+                <a asp-area=""
+                   asp-controller="Home"
+                   asp-action="Index">
+                    Back to site
+                </a>
+            </header>
+
+            <div class="admin-content">
+                <partial name="_Notifications" />
+                @RenderBody()
+            </div>
+        </main>
+    </div>
+
+    <script src="~/lib/jquery/dist/jquery.min.js"></script>
+    <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="~/js/site.js" asp-append-version="true" defer></script>
+
+    @await RenderSectionAsync("Scripts", required: false)
+</body>
+</html>

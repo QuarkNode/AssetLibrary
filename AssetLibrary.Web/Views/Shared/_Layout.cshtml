@@ -35,6 +35,14 @@
                             <li class="nav-item">
                                 <a class="nav-link" asp-area="" asp-controller="Trash" asp-action="Index">Trash</a>
                             </li>
+                            @if (User.IsInRole("Administrator"))
+                            {
+                                <li class="nav-item">
+                                    <a class="nav-link" asp-area="Admin" asp-controller="Dashboard" asp-action="Index">
+                                        Admin Dashboard
+                                    </a>
+                                </li>
+                            }
                         }
                     </ul>
                     <ul class="navbar-nav align-items-lg-center">

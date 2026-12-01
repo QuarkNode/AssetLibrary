@@ -372,26 +372,6 @@ document.getElementById('toggleProjection')?.addEventListener('click', () => {
     );
 });
 
-// // Toggle fullscreen mode
-// document.getElementById('viewerFullscreen').addEventListener('click', async () => {
-//     const modalDialog = modalElement.querySelector('.modal-dialog');
-
-//     try {
-//         if (!document.fullscreenElement) {
-//             await modalDialog.requestFullscreen();
-//         }
-//         else {
-//             await document.exitFullscreen();
-//         }
-//     }
-//     catch (error) {
-//         console.log('Fullscreen could not be activated:', error);
-//     }
-// });
-
-// // Resize the viewer when entering or exiting fullscreen
-// document.addEventListener('fullscreenchange', resizeViewer);
-
 // Load a 3D model based on its file extension
 function loadModel(url, extension) {
     const fileExtension = extension.toLowerCase().replace('.', '');

@@ -1,0 +1,79 @@
+﻿@model AdminDashboardViewModel
+@{
+    ViewData["Title"] = "Dashboard";
+
+    // Flip Ready to true once the controller/action exists
+    var cards = new[]
+    {
+    new { Title = "User Management",        Text = "View, manage, and moderate user accounts.",     Button = "Manage Users",     Controller = "Users",      Ready = true },
+    new { Title = "Role Management",        Text = "Manage application roles and permissions.",     Button = "Manage Roles",     Controller = "Roles",      Ready = false },
+    new { Title = "Application Statistics", Text = "Monitor users, projects, and uploaded assets.", Button = "View Statistics",  Controller = "Statistics", Ready = false },
+    new { Title = "Deleted Content",        Text = "Review deleted content and manage recoveries.", Button = "Review Content",   Controller = "Deleted",    Ready = false },
+    new { Title = "Activity Logs",          Text = "Review important application activities.",      Button = "View Logs",        Controller = "Logs",       Ready = false },
+    new { Title = "Application Settings",   Text = "Configure application-wide settings.",          Button = "Manage Settings",  Controller = "Settings",   Ready = false }
+    };
+}
+
+@section Styles {
+    <link rel="stylesheet" href="~/css//admin-dashboard.css" asp-append-version="true" />
+}
+
+<div class="admin-dashboard-overview">
+    <div class="admin-dashboard-overview-header">
+        <h5>User Overview</h5>
+    </div>
+
+    <div class="admin-dashboard-metrics">
+        <div class="admin-dashboard-metric">
+            <span class="metric-value">@Model.TotalUsers</span>
+            <span class="metric-label">Total Users</span>
+        </div>
+
+        <div class="admin-dashboard-metric">
+            <span class="metric-value">@Model.ActiveUsers</span>
+            <span class="metric-label">Active Users</span>
+        </div>
+
+        <div class="admin-dashboard-metric">
+            <span class="metric-value">@Model.Administrators</span>
+            <span class="metric-label">Administrators</span>
+        </div>
+
+        <div class="admin-dashboard-metric">
+            <span class="metric-value">@Model.DeletedUsers</span>
+            <span class="metric-label">Deleted Users</span>
+        </div>
+    </div>
+</div>
+
+<div class="row g-4">
+    @foreach (var card in cards)
+    {
+        <div class="col-12 col-md-6 col-xl-4">
+            <div class="admin-dashboard-card @(card.Ready ? "" : "unavailable")">
+
+                <div class="admin-dashboard-card-header">
+                    <h5>@card.Title</h5>
+
+                    @if (!card.Ready)
+                    {
+                        <span class="coming-soon-badge">Coming soon</span>
+                    }
+                </div>
+
+                <p>@card.Text</p>
+
+                @if (card.Ready)
+                {
+                    <a class="btn btn-primary"
+                       asp-area="Admin"
+                       asp-controller="@card.Controller"
+                       asp-action="Index">
+                        @card.Button
+                    </a>
+                }
+
+            </div>
+        </div>
+    }
+</div>

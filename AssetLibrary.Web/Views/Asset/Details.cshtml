@@ -1,8 +1,7 @@
-﻿@model Asset
+﻿@model AssetDetailsViewModel
 
 @{
     ViewData["Title"] = Model.AssetName;
-    var orderedRevisions = Model.Revisions?.OrderByDescending(r => r.RevisionNumber).ToList();
 }
 
 @section Styles {
@@ -14,16 +13,34 @@
     <!-- Breadcrumb Navigation -->
     <nav aria-label="breadcrumb" class="mb-4">
         <ol class="breadcrumb mb-0 small text-muted">
-            <li class="breadcrumb-item"><a asp-controller="Home" asp-action="Index" class="text-decoration-none text-muted">Library</a></li>
-            @if (Model.Project != null)
+            <li class="breadcrumb-item">
+                <a asp-controller="Home"
+                   asp-action="Index"
+                   class="text-decoration-none text-muted">
+                    Library
+                </a>
+            </li>
+
+            @if (Model.ProjectId.HasValue)
             {
-                <li class="breadcrumb-item"><a asp-controller="Project" asp-action="Details" asp-route-id="@Model.Project.ProjectId" class="text-decoration-none text-muted">@Model.Project.ProjectName</a></li>
+                <li class="breadcrumb-item">
+                    <a asp-controller="Project"
+                       asp-action="Details"
+                       asp-route-id="@Model.ProjectId"
+                       class="text-decoration-none text-muted">
+                        @(Model.ProjectName ?? "Project")
+                    </a>
+                </li>
             }
             else
             {
                 <li class="breadcrumb-item text-muted">Project</li>
             }
-            <li class="breadcrumb-item active text-dark fw-semibold" aria-current="page">@Model.AssetName</li>
+
+            <li class="breadcrumb-item active text-dark fw-semibold"
+                aria-current="page">
+                @Model.AssetName
+            </li>
         </ol>
     </nav>
 
@@ -33,31 +50,68 @@
 
             <!-- Asset Info / Title -->
             <div class="col-lg-8">
+
                 <div class="d-flex align-items-center gap-2 mb-2">
-                    <span class="badge bg-secondary bg-opacity-10 text-secondary font-monospace px-2.5 py-1 rounded-2 small">@Model.PartNumber</span>
-                    <span class="status-pill status-@Model.Status.ToString().ToLower() px-2.5 py-1 rounded-pill small fw-semibold">@Model.Status</span>
+                    <span class="badge bg-secondary bg-opacity-10 text-secondary font-monospace px-2.5 py-1 rounded-2 small">
+                        @Model.PartNumber
+                    </span>
+
+                    <span class="status-pill status-@Model.Status.ToString().ToLower() px-2.5 py-1 rounded-pill small fw-semibold">
+                        @Model.Status
+                    </span>
                 </div>
 
-                <h1 class="h2 fw-bold text-dark mb-2">@Model.AssetName</h1>
+                <h1 class="h2 fw-bold text-dark mb-2">
+                    @Model.AssetName
+                </h1>
 
                 @if (!string.IsNullOrWhiteSpace(Model.Description))
                 {
-                    <p class="text-muted mb-4">@Model.Description</p>
+                    <p class="text-muted mb-4">
+                        @Model.Description
+                    </p>
                 }
 
                 <!-- Compact Inline Meta Badges -->
                 <div class="d-flex flex-wrap gap-3 text-secondary small pt-2 border-top">
-                    <div><i class="bi bi-box me-1 text-primary"></i> Material: <strong class="text-dark">@(Model.Material?.MaterialName ?? "Not set")</strong></div>
-                    <div><i class="bi bi-person me-1 text-primary"></i> Owner: <strong class="text-dark">@Model.Owner?.FirstName @Model.Owner?.LastName</strong></div>
-                    <div><i class="bi bi-calendar3 me-1 text-primary"></i> Created: <strong class="text-dark">@Model.CreatedOn.ToString("MMM d, yyyy")</strong></div>
+
+                    <div>
+                        <i class="bi bi-box me-1 text-primary"></i>
+                        Material:
+                        <strong class="text-dark">
+                            @(Model.MaterialName ?? "Not set")
+                        </strong>
+                    </div>
+
+                    <div>
+                        <i class="bi bi-person me-1 text-primary"></i>
+                        Owner:
+                        <strong class="text-dark">
+                            @(Model.OwnerName ?? "Not set")
+                        </strong>
+                    </div>
+
+                    <div>
+                        <i class="bi bi-calendar3 me-1 text-primary"></i>
+                        Created:
+                        <strong class="text-dark">
+                            @Model.CreatedOn.ToString("MMM d, yyyy")
+                        </strong>
+                    </div>
+
                 </div>
             </div>
 
             <!-- Action Button Column -->
             <div class="col-lg-4 text-lg-end">
-                <a asp-controller="Asset" asp-action="AddRevision" asp-route-id="@Model.AssetId"
+                <a asp-controller="Asset"
+                   asp-action="AddRevision"
+                   asp-route-id="@Model.AssetId"
                    class="btn btn-primary px-4 py-3 rounded-3 shadow-sm fw-semibold w-100 w-lg-auto">
-                    <i class="bi bi-cloud-upload me-2"></i> Upload New Revision
+
+                    <i class="bi bi-cloud-upload me-2"></i>
+                    Upload New Revision
+
                 </a>
             </div>
 
@@ -69,23 +123,35 @@
 
         <!-- Card Header Bar -->
         <div class="card-header bg-transparent border-0 p-4 pb-0 d-flex justify-content-between align-items-center">
+
             <div>
-                <h2 class="h5 fw-bold text-dark mb-1">Revision History</h2>
-                <p class="text-muted small mb-0">Track all uploaded iterations and source files for this asset.</p>
+                <h2 class="h5 fw-bold text-dark mb-1">
+                    Revision History
+                </h2>
+
+                <p class="text-muted small mb-0">
+                    Track all uploaded iterations and source files for this asset.
+                </p>
             </div>
-            @if (Model.CurrentRevision != null)
+
+            @if (Model.CurrentRevisionNumber.HasValue)
             {
                 <span class="badge bg-success bg-opacity-10 text-success border border-success border-opacity-25 px-3 py-2 rounded-pill fw-semibold small">
-                    <i class="bi bi-check-circle-fill me-1"></i> Current: Rev @Model.CurrentRevision.RevisionNumber
+                    <i class="bi bi-check-circle-fill me-1"></i>
+                    Current: Rev @Model.CurrentRevisionNumber
                 </span>
             }
+
         </div>
 
         <div class="card-body p-4">
-            @if (orderedRevisions != null && orderedRevisions.Any())
+
+            @if (Model.Revisions != null && Model.Revisions.Any())
             {
                 <div class="table-responsive">
+
                     <table class="table align-middle mb-0">
+
                         <thead>
                             <tr class="text-uppercase text-muted fs-7 border-bottom">
                                 <th class="py-3 ps-3">Rev</th>
@@ -96,28 +162,60 @@
                                 <th class="py-3 text-end pe-3">Action</th>
                             </tr>
                         </thead>
+
                         <tbody>
-                            @foreach (var rev in orderedRevisions)
+                            @foreach (var rev in Model.Revisions)
                             {
                                 bool isCurrent = Model.CurrentRevisionId == rev.RevisionId;
 
                                 <tr class="rev-row @(isCurrent ? "is-current table-light fw-medium" : "") border-bottom">
-                                    <td class="ps-3 font-monospace fw-bold text-primary">@(rev.RevisionNumber)</td>
-                                    <td class="text-muted small font-monospace">@rev.UploadedOn.ToString("MMM d, yyyy h:mm tt")</td>
-                                    <td>@rev.UploadedByUser?.FirstName @rev.UploadedByUser?.LastName</td>
-                                    <td class="text-muted small font-monospace">@((rev.FileSizeBytes / 1024.0).ToString("0.#")) KB</td>
-                                    <td class="text-muted">@(string.IsNullOrEmpty(rev.ChangeNotes) ? "—" : rev.ChangeNotes)</td>
+
+                                    <td class="ps-3 font-monospace fw-bold text-primary">
+                                        @rev.RevisionNumber
+                                    </td>
+
+                                    <td class="text-muted small font-monospace">
+                                        @rev.UploadedOn.ToString("MMM d, yyyy h:mm tt")
+                                    </td>
+
+                                    <td>
+                                        @(rev.UploadedByOwnerName ?? "Unknown")
+                                    </td>
+
+                                    <td class="text-muted small font-monospace">
+                                        @((rev.FileSizeBytes / 1024.0).ToString("0.#")) KB
+                                    </td>
+
+                                    <td class="text-muted">
+                                        @(string.IsNullOrEmpty(rev.ChangeNotes) ? "—" : rev.ChangeNotes)
+                                    </td>
+
                                     <td class="text-end pe-3">
+
                                         <div class="rev-actions d-inline-flex gap-2">
+
                                             <a class="btn btn-sm btn-outline-secondary px-3 rounded-pill fw-semibold shadow-sm"
-                                               asp-controller="Asset" asp-action="DownloadRevision" asp-route-id="@rev.RevisionId">
-                                                <i class="bi bi-download me-1"></i> Download
+                                               asp-controller="Asset"
+                                               asp-action="DownloadRevision"
+                                               asp-route-id="@rev.RevisionId">
+
+                                                <i class="bi bi-download me-1"></i>
+                                                Download
+
                                             </a>
 
-                                            <form asp-controller="Asset" asp-action="DeleteRevision" asp-route-id="@rev.RevisionId" method="post"
+                                            <form asp-controller="Asset"
+                                                  asp-action="DeleteRevision"
+                                                  asp-route-id="@rev.RevisionId"
+                                                  method="post"
                                                   onsubmit="return confirm('Delete revision @rev.RevisionNumber permanently?');">
-                                                <button type="submit" class="btn btn-sm btn-outline-danger px-3 rounded-pill fw-semibold shadow-sm">
-                                                    <i class="bi bi-trash me-1"></i> Delete
+
+                                                <button type="submit"
+                                                        class="btn btn-sm btn-outline-danger px-3 rounded-pill fw-semibold shadow-sm">
+
+                                                    <i class="bi bi-trash me-1"></i>
+                                                    Delete
+
                                                 </button>
                                             </form>
                                         </div>
@@ -131,10 +229,34 @@
             else
             {
                 <div class="text-center py-5 text-muted">
+
                     <i class="bi bi-folder-x display-6 mb-2 d-block text-secondary opacity-50"></i>
-                    <p class="mb-0">No revisions uploaded yet.</p>
+
+                    <p class="mb-0">
+                        No revisions uploaded yet.
+                    </p>
+
                 </div>
             }
+
         </div>
     </div>
+
 </div>
+
+@if (ViewBag.UpdateThumbnail == true && Model.ProjectId.HasValue)
+{
+    <div id="projectThumbnailUpdater"
+         data-project-id="@Model.ProjectId"
+         data-model-paths-url="@Url.Action("GetProjectModelPaths", "Project")"
+         data-save-thumbnail-url="@Url.Action("UpdateProjectThumbnail", "Project")">
+    </div>
+
+    <form id="projectThumbnailAntiForgeryForm" class="d-none">
+        @Html.AntiForgeryToken()
+    </form>
+
+    <script type="module"
+            src="@Url.Content("~/dist/assets/uploadThumbnail-CL6k8Hvm.js")">
+    </script>
+}

@@ -1,0 +1,137 @@
+﻿@model AdminUserDetailsViewModel
+
+@{
+    ViewData["Title"] = "User Details";
+}
+
+<div class="admin-page">
+
+    <!-- Page Header -->
+    <div class="admin-page-header">
+        <div>
+            <h1 class="h3 mb-1">User Details</h1>
+            <p>
+                Account information for @Model.Username
+            </p>
+        </div>
+
+        <div class="admin-actions">
+            <a asp-area="Admin"
+               asp-controller="Users"
+               asp-action="Edit"
+               asp-route-id="@Model.Id"
+               class="btn btn-primary">
+
+                <i class="bi bi-pencil"></i>
+                Edit User
+            </a>
+
+            <a asp-area="Admin"
+               asp-controller="Users"
+               asp-action="Index"
+               class="btn btn-outline-secondary">
+                Back to Users
+            </a>
+        </div>
+    </div>
+
+    <!-- Account Information -->
+    <div class="admin-card mb-4">
+
+        <div class="admin-card-header">
+            <h5 class="mb-0">Account Information</h5>
+        </div>
+
+        <div>
+            <dl class="row mb-0">
+
+                <dt class="col-md-3">User ID</dt>
+                <dd class="col-md-9">@Model.Id</dd>
+
+                <dt class="col-md-3">Username</dt>
+                <dd class="col-md-9">@Model.Username</dd>
+
+                <dt class="col-md-3">Email</dt>
+                <dd class="col-md-9">@Model.Email</dd>
+
+                <dt class="col-md-3">First Name</dt>
+                <dd class="col-md-9">@Model.FirstName</dd>
+
+                <dt class="col-md-3">Last Name</dt>
+                <dd class="col-md-9">@Model.LastName</dd>
+
+                <dt class="col-md-3">Role</dt>
+                <dd class="col-md-9">
+                    <span class="badge bg-primary">
+                        @Model.Role
+                    </span>
+                </dd>
+
+                <dt class="col-md-3">Account Status</dt>
+                <dd class="col-md-9">
+                    @if (Model.IsDeleted)
+                    {
+                        <span class="badge bg-danger">Deleted</span>
+                    }
+                    else
+                    {
+                        <span class="badge bg-success">Active</span>
+                    }
+                </dd>
+
+                <dt class="col-md-3">Created On</dt>
+                <dd class="col-md-9">
+                    @Model.CreatedOn.ToString("dd MMM yyyy")
+                </dd>
+
+                @if (Model.IsDeleted)
+                {
+                    <dt class="col-md-3">Deleted On</dt>
+                    <dd class="col-md-9">
+                        @(Model.DeletedOn?.ToString("dd MMM yyyy") ?? "Not recorded")
+                    </dd>
+                }
+
+            </dl>
+        </div>
+    </div>
+
+    <!-- Profile Information -->
+    <div class="admin-card">
+
+        <div class="admin-card-header">
+            <h5 class="mb-0">Profile Information</h5>
+        </div>
+
+        <div>
+            <dl class="row mb-0">
+
+                <dt class="col-md-3">Date of Birth</dt>
+                <dd class="col-md-9">
+                    @(Model.DateOfBirth?.ToString("dd MMM yyyy") ?? "Not provided")
+                </dd>
+
+                <dt class="col-md-3">Gender</dt>
+                <dd class="col-md-9">
+                    @Model.Gender
+                </dd>
+
+                <dt class="col-md-3">City</dt>
+                <dd class="col-md-9">
+                    @(string.IsNullOrWhiteSpace(Model.City)
+                        ? "Not provided"
+                        : Model.City)
+                </dd>
+
+                <dt class="col-md-3">Country</dt>
+                <dd class="col-md-9">
+                    @(string.IsNullOrWhiteSpace(Model.Country)
+                        ? "Not provided"
+                        : Model.Country)
+                </dd>
+
+            </dl>
+        </div>
+    </div>
+
+</div>

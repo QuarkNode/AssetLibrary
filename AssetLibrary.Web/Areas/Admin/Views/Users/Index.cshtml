@@ -1,0 +1,250 @@
+﻿@model PagedResult<AdminUserViewModel>
+
+@{
+    ViewData["Title"] = "User Management";
+
+    var startItem = Model.TotalItems == 0 ? 0 : (Model.CurrentPage - 1) * Model.PageSize + 1;
+
+    var endItem = Math.Min(Model.CurrentPage * Model.PageSize, Model.TotalItems);
+}
+
+<div class="admin-page">
+
+    <!-- Page Header -->
+    <div class="admin-page-header">
+        <div>
+            <h1 class="h3 mb-1">Users</h1>
+            <p>Manage registered application users.</p>
+        </div>
+    </div>
+
+    <!-- Search and Filters -->
+    <div class="admin-card mb-4">
+
+        <form method="get"
+              asp-area="Admin"
+              asp-controller="Users"
+              asp-action="Index"
+              class="admin-form">
+
+            <div class="row g-3 align-items-end">
+
+                <div class="col-md-5">
+                    <label class="form-label" for="searchTerm">
+                        Search users
+                    </label>
+
+                    <input type="text"
+                           id="searchTerm"
+                           name="searchTerm"
+                           value="@ViewBag.SearchTerm"
+                           class="form-control"
+                           placeholder="Username, Email or Name..." />
+                </div>
+
+                <div class="col-md-3">
+                    <label class="form-label" for="roleFilter">
+                        Role
+                    </label>
+
+                    <select id="roleFilter"
+                            name="roleFilter"
+                            class="form-select">
+
+                        <option value="">All Roles</option>
+
+                        <option value="User"
+                                selected="@(ViewBag.RoleFilter == "User")">
+                            User
+                        </option>
+
+                        <option value="Administrator"
+                                selected="@(ViewBag.RoleFilter == "Administrator")">
+                            Administrator
+                        </option>
+                    </select>
+                </div>
+
+                <div class="col-md-2">
+                    <label class="form-label" for="statusFilter">
+                        Status
+                    </label>
+
+                    <select id="statusFilter"
+                            name="statusFilter"
+                            class="form-select">
+
+                        <option value="">All Statuses</option>
+
+                        <option value="Active"
+                                selected="@(ViewBag.StatusFilter == "Active")">
+                            Active
+                        </option>
+
+                        <option value="Deleted"
+                                selected="@(ViewBag.StatusFilter == "Deleted")">
+                            Deleted
+                        </option>
+                    </select>
+                </div>
+
+                <div class="col-md-2">
+                    <div class="admin-actions">
+                        <button type="submit"
+                                class="btn btn-primary">
+                            Filter
+                        </button>
+
+                        <a asp-area="Admin"
+                           asp-controller="Users"
+                           asp-action="Index"
+                           class="btn btn-outline-secondary">
+                            Reset
+                        </a>
+                    </div>
+                </div>
+
+            </div>
+        </form>
+    </div>
+
+    <!-- Users Table -->
+    <div class="admin-table-wrapper">
+
+        <table class="table table-hover align-middle admin-table">
+
+            <thead>
+                <tr>
+                    <th>ID</th>
+                    <th>Username</th>
+                    <th>Email</th>
+                    <th>Full Name</th>
+                    <th>Role</th>
+                    <th>Status</th>
+                    <th>Created On</th>
+                    <th>Actions</th>
+                </tr>
+            </thead>
+
+            <tbody>
+
+                @if (Model.Items.Any())
+                {
+                    @foreach (var user in Model.Items)
+                    {
+                        <tr>
+                            <td>@user.Id</td>
+                            <td>@user.Username</td>
+                            <td>@user.Email</td>
+                            <td>@user.FirstName @user.LastName</td>
+                            <td>@user.Role</td>
+
+                            <td>
+                                @if (user.IsDeleted)
+                                {
+                                    <span class="badge bg-danger">
+                                        Deleted
+                                    </span>
+                                }
+                                else
+                                {
+                                    <span class="badge bg-success">
+                                        Active
+                                    </span>
+                                }
+                            </td>
+
+                            <td>
+                                @user.CreatedOn.ToString("dd MMM yyyy")
+                            </td>
+
+                            <td>
+                                <div class="admin-actions">
+                                    <a asp-area="Admin"
+                                       asp-controller="Users"
+                                       asp-action="Details"
+                                       asp-route-id="@user.Id"
+                                       class="btn btn-sm btn-outline-primary">
+                                        View
+                                    </a>
+                                </div>
+                            </td>
+                        </tr>
+                    }
+                }
+                else
+                {
+                    <tr>
+                        <td colspan="8"
+                            class="text-center text-muted py-4">
+                            No users found.
+                        </td>
+                    </tr>
+                }
+
+            </tbody>
+        </table>
+    </div>
+
+    <!-- Results Information -->
+    <div class="d-flex justify-content-between align-items-center mt-3 mb-3">
+        <small class="text-muted">
+            Showing @startItem–@endItem of @Model.TotalItems users
+        </small>
+    </div>
+
+    <!-- Pagination -->
+    @if (Model.TotalPages > 1)
+    {
+        <nav class="admin-pagination"
+             aria-label="User pagination">
+
+            <ul class="pagination mb-0">
+
+                <li class="page-item @(Model.CurrentPage == 1 ? "disabled" : "")">
+                    <a class="page-link"
+                       asp-area="Admin"
+                       asp-controller="Users"
+                       asp-action="Index"
+                       asp-route-page="@(Model.CurrentPage - 1)"
+                       asp-route-searchTerm="@ViewBag.SearchTerm"
+                       asp-route-roleFilter="@ViewBag.RoleFilter"
+                       asp-route-statusFilter="@ViewBag.StatusFilter">
+                        Previous
+                    </a>
+                </li>
+
+                @for (int i = 1; i <= Model.TotalPages; i++)
+                {
+                    <li class="page-item @(i == Model.CurrentPage ? "active" : "")">
+                        <a class="page-link"
+                           asp-area="Admin"
+                           asp-controller="Users"
+                           asp-action="Index"
+                           asp-route-page="@i"
+                           asp-route-searchTerm="@ViewBag.SearchTerm"
+                           asp-route-roleFilter="@ViewBag.RoleFilter"
+                           asp-route-statusFilter="@ViewBag.StatusFilter">
+                            @i
+                        </a>
+                    </li>
+                }
+
+                <li class="page-item @(Model.CurrentPage == Model.TotalPages ? "disabled" : "")">
+                    <a class="page-link"
+                       asp-area="Admin"
+                       asp-controller="Users"
+                       asp-action="Index"
+                       asp-route-page="@(Model.CurrentPage + 1)"
+                       asp-route-searchTerm="@ViewBag.SearchTerm"
+                       asp-route-roleFilter="@ViewBag.RoleFilter"
+                       asp-route-statusFilter="@ViewBag.StatusFilter">
+                        Next
+                    </a>
+                </li>
+
+            </ul>
+        </nav>
+    }
+
+</div>
