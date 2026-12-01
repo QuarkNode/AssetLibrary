@@ -1,34 +1,35 @@
 ﻿namespace AssetLibrary.Services.Services
 {
-    using AssetLibrary.Data;
+    using AssetLibrary.Data.Repositories.Contracts;
     using AssetLibrary.Services.Contracts;
     using AssetLibrary.Services.Models.Asset;
+    using AssetLibrary.Services.Models.Revision;
     using AssetLibrary.Services.Models.Trash;
-    using Microsoft.EntityFrameworkCore;
 
     public class TrashService : ITrashService
     {
-        private readonly AssetLibraryDbContext dbContext;
         private readonly IFileStorageService fileStorageService;
+        private readonly IProjectRepository projectRepository;
+        private readonly IAssetRepository assetRepository;
+        private readonly IRevisionRepository revisionRepository;
         private readonly IThumbnailService thumbnailService;
-        public TrashService(AssetLibraryDbContext dbContext, IFileStorageService fileStorageService, IThumbnailService thumbnailService)
+        public TrashService(
+            IFileStorageService fileStorageService,
+            IProjectRepository projectRepository,
+            IAssetRepository assetRepository,
+            IRevisionRepository revisionRepository,
+            IThumbnailService thumbnailService)
         {
-            this.dbContext = dbContext;
             this.fileStorageService = fileStorageService;
+            this.projectRepository = projectRepository;
+            this.assetRepository = assetRepository;
+            this.revisionRepository = revisionRepository;
             this.thumbnailService = thumbnailService;
         }
-        public async Task<DeletedProjectDetailsViewModel?> GetDeletedProjectDetailsAsync(int projectId)
+        public async Task<DeletedProjectDetailsViewModel?> GetDeletedProjectDetailsAsync(int projectId, int userId)
         {
-            var project = await dbContext.Projects
-                .AsNoTracking()
-                .Include(p => p.Owner)
-                .Include(p => p.Assets)
-                    .ThenInclude(r => r.Revisions)
-                .Include(p => p.Assets)
-                    .ThenInclude(m => m.Material)
-                .Include(p => p.Assets)
-                    .ThenInclude(a => a.CurrentRevision)
-                .FirstOrDefaultAsync(p => p.ProjectId == projectId && p.IsDeleted);
+            var project = await projectRepository.GetDeletedProjectDetailsByIdAsNoTrackingAsync(projectId, userId);
+
             if (project == null)
             {
                 return null;
@@ -47,15 +48,16 @@
                 ThumbnailPath = project.ThumbnailPath,
                 Assets = project.Assets.Select(a => new AssetCardViewModel
                 {
+                    ProjectId = project.ProjectId,
                     AssetId = a.AssetId,
                     AssetName = a.AssetName,
                     Status = a.Status,
                     IsDeleted = true,
-                    CurrentRevisionNumber = a.CurrentRevision.RevisionNumber,
+                    CurrentRevisionNumber = a.CurrentRevision?.RevisionNumber,
                     RevisionCount = a.Revisions?.Count ?? 0,
                     PartNumber = a.PartNumber,
                     MaterialName = a.Material?.MaterialName,
-                    ThumbnailPath = a.CurrentRevision.ThumbnailPath
+                    ThumbnailPath = a.CurrentRevision?.ThumbnailPath
                 })
                 .ToList()
             };
@@ -65,26 +67,60 @@
 
         public async Task<List<DeletedProjectViewModel>> GetDeletedProjectsViewModelAsync(int userId)
         {
-            var result = await dbContext.Projects
-                .AsNoTracking()
-                .Where(p => p.OwnerId == userId && p.IsDeleted)
-                .Select(p => new DeletedProjectViewModel
-                {
-                    ProjectId = p.ProjectId,
-                    ProjectName = p.ProjectName,
-                    ThumbnailUrl = p.ThumbnailPath,
-                    AssetCount = p.Assets.Count
-                })
-                .ToListAsync();
+            var project = await projectRepository.GetSoftDeletedProjectsByUserIdAsNoTrackingAsync(userId);
+
+            var result = project.Select(project => new DeletedProjectViewModel
+            {
+                ProjectId = project.ProjectId,
+                ProjectName = project.ProjectName,
+                ThumbnailUrl = project.ThumbnailPath,
+                AssetCount = project.Assets.Count
+            }).ToList();
 
             return result;
         }
 
+        public async Task<RevisionFileViewModel?> GetDeletedAssetCurrentRevisionFileAsync(int assetId, int userId)
+        {
+            var revision = await revisionRepository.GetCurrentRevisionForDeletedAssetAsync(assetId, userId);
+
+            if (revision == null)
+                return null;
+
+            return new RevisionFileViewModel
+            {
+                RevisionId = revision.RevisionId,
+                AssetId = revision.AssetId,
+                FilePath = revision.FilePath,
+                ThumbnailPath = revision.ThumbnailPath ?? string.Empty,
+                OriginalFileName = revision.OriginalFileName,
+                FileExtension = revision.FileExtension
+            };
+        }
+
+        public async Task<RevisionFileViewModel?> GetDeletedRevisionFileAsync(int revisionId, int userId)
+        {
+            var revision = await revisionRepository.GetForDeletedAssetByUserAsync(revisionId, userId);
+
+            if (revision == null)
+            {
+                return null;
+            }
+
+            return new RevisionFileViewModel
+            {
+                RevisionId = revision.RevisionId,
+                AssetId = revision.AssetId,
+                FilePath = revision.FilePath,
+                ThumbnailPath = revision.ThumbnailPath,
+                OriginalFileName = revision.OriginalFileName,
+                FileExtension = revision.FileExtension
+            };
+        }
         public async Task<bool> RestoreProjectAsync(int projectId, int userId)
         {
-            var project = await dbContext.Projects
-                .Include(p => p.Assets)
-                .FirstOrDefaultAsync(P => P.ProjectId == projectId && P.OwnerId == userId && P.IsDeleted);
+            var project = await projectRepository.GetDeletedByIdAndUserAsync(projectId, userId);
+
 
             if (project == null)
             {
@@ -94,24 +130,20 @@
             project.IsDeleted = false;
             project.DeletedOn = null;
 
-            foreach (var asset in project.Assets)
+            foreach (var asset in project.Assets.Where(a => a.IsDeleted && a.DeletedOn == project.DeletedOn))
             {
                 asset.IsDeleted = false;
                 asset.DeletedOn = null;
             }
 
-            await dbContext.SaveChangesAsync();
+            await projectRepository.SaveChangesAsync();
 
             return true;
         }
 
         public async Task<bool> DeletePermanentlyAsync(int projectId, int userId)
         {
-            var project = await dbContext.Projects
-                .Include(p => p.Assets)
-                    .ThenInclude(a => a.Revisions)
-                .FirstOrDefaultAsync(p => p.ProjectId == projectId && p.OwnerId == userId && p.IsDeleted);
-
+            var project = await projectRepository.GetDeletedWithAssetsAndRevisionsByProjectIdAndUserIdAsync(projectId, userId);
 
             if (project == null)
             {
@@ -134,38 +166,105 @@
 
             var projectThumbnailPath = project.ThumbnailPath;
 
-            foreach (var asset in assets)
-            {
-                asset.CurrentRevisionId = null;
-
-                foreach (var revision in asset.Revisions)
-                {
-                    revision.ThumbnailGeneratedOn = null;
-                }
-            }
-
-            await dbContext.SaveChangesAsync();
-
-            dbContext.Revisions.RemoveRange(revisions);
-            dbContext.Assets.RemoveRange(assets);
-            dbContext.Projects.Remove(project);
-
-            await dbContext.SaveChangesAsync();
+            bool allFilesDeleted = true;
 
             foreach (var filePath in assetFilePaths)
             {
-                fileStorageService.DeleteFile(filePath);
+                if (!fileStorageService.DeleteFile(filePath))
+                {
+                    allFilesDeleted = false;
+                }
             }
 
-            foreach (var assetThumbnailPath in assetThumbnailPaths)
+            foreach (var thumbnailPath in assetThumbnailPaths)
             {
-                thumbnailService.DeleteThumbnail(assetThumbnailPath);
+                if (!thumbnailService.DeleteThumbnail(thumbnailPath))
+                {
+                    allFilesDeleted = false;
+                }
             }
 
             if (!string.IsNullOrWhiteSpace(projectThumbnailPath))
             {
-                thumbnailService.DeleteThumbnail(projectThumbnailPath);
+                if (!thumbnailService.DeleteThumbnail(projectThumbnailPath))
+                {
+                    allFilesDeleted = false;
+                }
             }
+
+            if (!allFilesDeleted)
+            {
+                return false;
+            }
+
+            foreach (var asset in assets)
+            {
+                asset.CurrentRevisionId = null;
+            }
+
+            await projectRepository.SaveChangesAsync();
+
+            revisionRepository.RemoveRange(revisions);
+            assetRepository.RemoveRange(assets);
+            projectRepository.Remove(project);
+
+            await projectRepository.SaveChangesAsync();
+
+            return true;
+        }
+
+        public async Task<bool> DeleteAssetPermanentlyAsync(int assetId, int userId)
+        {
+            var asset = await assetRepository.GetDeletedWithRevisionsForUserAsync(assetId, userId);
+
+            if (asset == null)
+            {
+                return false;
+            }
+
+            var revisions = asset.Revisions;
+
+            var revisionFilePaths = asset.Revisions
+                .Select(a => a.FilePath)
+                .ToList();
+            var revisionThumbnailPaths = asset.Revisions
+                .Select(a => a.ThumbnailPath)
+                .ToList();
+
+
+            bool allFilesDeleted = true;
+
+            foreach (var filePath in revisionFilePaths)
+            {
+                if (!fileStorageService.DeleteFile(filePath))
+                {
+                    allFilesDeleted = false;
+                }
+            }
+
+            foreach (var thumbnailPath in revisionThumbnailPaths)
+            {
+                if (!thumbnailService.DeleteThumbnail(thumbnailPath))
+                {
+                    allFilesDeleted = false;
+                }
+            }
+
+
+            if (!allFilesDeleted)
+            {
+                return false;
+            }
+
+            asset.CurrentRevisionId = null;
+
+
+            await projectRepository.SaveChangesAsync();
+
+            revisionRepository.RemoveRange(revisions);
+            assetRepository.Remove(asset);
+
+            await projectRepository.SaveChangesAsync();
 
             return true;
         }

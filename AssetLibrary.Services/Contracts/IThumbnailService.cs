@@ -11,6 +11,6 @@ namespace AssetLibrary.Services.Contracts
         Task<string> SaveProjectThumbnailAsync(int projectId, ThumbnailUpload thumbnail);
         Task ClearProjectThumbnailAsync(int projectId);
 
-        void DeleteThumbnail(string? relativePath);
+        bool DeleteThumbnail(string? relativePath);
     }
 }

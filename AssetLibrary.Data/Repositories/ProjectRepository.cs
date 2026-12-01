@@ -17,16 +17,16 @@ namespace AssetLibrary.Data.Repositories
         public async Task<int> CountByOwnerAsync(int userId)
         {
             return await dbContext.Projects
-                .CountAsync(p => p.OwnerId == userId);
+                .CountAsync(p => p.OwnerId == userId && !p.IsDeleted);
         }
 
         public async Task<bool> ExistsAndBelongsToUserAsync(int projectId, int userId)
         {
             return await dbContext.Projects
-                .SingleOrDefaultAsync(p => p.ProjectId == projectId && p.OwnerId == userId && !p.IsDeleted) != null ? true : false;
+                .AnyAsync(p => p.ProjectId == projectId && p.OwnerId == userId && !p.IsDeleted);
         }
 
-        public async Task<List<Project>> GetAllExistingAsync()
+        public async Task<List<Project>> GetAllExistingAsNoTrackingAsync()
         {
             return await dbContext.Projects
                 .AsNoTracking()
@@ -34,23 +34,59 @@ namespace AssetLibrary.Data.Repositories
                 .ToListAsync();
         }
 
-        public async Task<Project?> GetByIdAndUserIdAsync(int projectId, int userId)
+        public async Task<List<Project>> GetSoftDeletedProjectsByUserIdAsNoTrackingAsync(int userId)
+        {
+            return await dbContext.Projects
+                .AsNoTracking()
+                .Include(p => p.Assets)
+                .Where(p => p.OwnerId == userId && p.IsDeleted)
+                .ToListAsync();
+        }
+
+        public async Task<List<Project>> GetByUserIdAndOrderedByNameAsNoTrackingAsync(int userId)
+        {
+            return await dbContext.Projects
+                .AsNoTracking()
+                .Where(p => p.OwnerId == userId && !p.IsDeleted)
+                .OrderBy(p => p.ProjectName)
+                .ToListAsync();
+        }
+        public async Task<Project?> GetByIdAndUserAsync(int projectId, int userId)
         {
             return await dbContext.Projects
                 .Include(p => p.Assets)
-                .FirstOrDefaultAsync(p => p.ProjectId == projectId
-                                       && p.OwnerId == userId
-                                       && !p.IsDeleted);
+                .FirstOrDefaultAsync(p => p.ProjectId == projectId && p.OwnerId == userId && !p.IsDeleted);
         }
 
-        public async Task<Project?> GetByIdAsync(int projectId)
+        public async Task<Project?> GetDeletedByIdAndUserAsync(int projectId, int userId)
+        {
+            return await dbContext.Projects
+                .Include(p => p.Assets)
+                .FirstOrDefaultAsync(p => p.ProjectId == projectId && p.OwnerId == userId && p.IsDeleted);
+        }
+
+        public async Task<Project?> GetByIdAsNoTrackingAsync(int projectId)
         {
             return await dbContext.Projects
                 .AsNoTracking()
                 .FirstOrDefaultAsync(p => p.ProjectId == projectId && !p.IsDeleted);
         }
 
-        public async Task<Project?> GetDetailsByIdAsync(int projectId)
+        public async Task<Project?> GetDeletedProjectDetailsByIdAsNoTrackingAsync(int projectId, int userId)
+        {
+            return await dbContext.Projects
+                .AsNoTracking()
+                .Include(p => p.Owner)
+                .Include(p => p.Assets)
+                    .ThenInclude(a => a.Revisions)
+                .Include(p => p.Assets)
+                    .ThenInclude(a => a.Material)
+                .Include(p => p.Assets)
+                    .ThenInclude(a => a.CurrentRevision)
+                .FirstOrDefaultAsync(p => p.ProjectId == projectId && p.OwnerId == userId && p.IsDeleted);
+        }
+
+        public async Task<Project?> GetProjectDetailsByIdAsNoTrackingAsync(int projectId)
         {
             return await dbContext.Projects
                 .AsNoTracking()
@@ -62,12 +98,26 @@ namespace AssetLibrary.Data.Repositories
                 .FirstOrDefaultAsync(p => p.ProjectId == projectId && !p.IsDeleted);
         }
 
-        public Task<List<string>?> GetModelPathsAsync(int projectId, int userId)
+        public async Task<List<string>?> GetModelPathsAsync(int projectId, int userId)
         {
-            throw new NotImplementedException();
+            var project = await dbContext.Projects
+                .AsNoTracking()
+                .Where(p => p.ProjectId == projectId
+                            && p.OwnerId == userId
+                            && !p.IsDeleted)
+                .Select(p => new
+                {
+                    ModelPaths = p.Assets
+                        .Where(a => !a.IsDeleted && a.CurrentRevision != null)
+                        .Select(a => a.CurrentRevision!.FilePath)
+                        .ToList()
+                })
+                .FirstOrDefaultAsync();
+
+            return project?.ModelPaths;
         }
 
-        public async Task<string?> GetProjectNameAsync(int routeProjectId, int userId)
+        public async Task<string?> GetProjectNameAsNoTrackingAsync(int routeProjectId, int userId)
         {
             return await dbContext.Projects
                 .AsNoTracking()
@@ -76,9 +126,30 @@ namespace AssetLibrary.Data.Repositories
                 .FirstOrDefaultAsync();
         }
 
-        public Task<Project?> GetProjectWithAssetsAsync(int projectId)
+        public async Task<Project?> GetDeletedWithAssetsAndRevisionsByProjectIdAndUserIdAsync(int projectId, int userId)
         {
-            throw new NotImplementedException();
+            return await dbContext.Projects
+                .Include(p => p.Assets)
+                    .ThenInclude(a => a.Revisions)
+                .FirstOrDefaultAsync(p => p.ProjectId == projectId && p.OwnerId == userId && p.IsDeleted);
+        }
+
+        public async Task<Project?> GetForThumbnailUpdateAsync(int projectId)
+        {
+            return await dbContext.Projects
+                .FirstOrDefaultAsync(p => p.ProjectId == projectId);
+        }
+
+        public async Task<Project?> GetProjectDetailsByIdAndUserAsNoTrackingAsync(int projectId, int userId)
+        {
+            return await dbContext.Projects
+                .AsNoTracking()
+                .Include(p => p.Owner)
+                .Include(p => p.Assets)
+                .ThenInclude(a => a.Material)
+                    .Include(p => p.Assets)
+                .ThenInclude(a => a.CurrentRevision)
+                .FirstOrDefaultAsync(p => p.ProjectId == projectId && p.OwnerId == userId && !p.IsDeleted);
         }
     }
 }

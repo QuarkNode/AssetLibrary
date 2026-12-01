@@ -39,7 +39,7 @@ namespace AssetLibrary.Data.Repositories
                 .FirstOrDefaultAsync(a => a.AssetId == assetId && a.OwnerId == userId && !a.IsDeleted);
         }
 
-        public async Task<Asset?> GetForDeleteViewModel(int assetId, int userId)
+        public async Task<Asset?> GetForDeleteViewModelAsync(int assetId, int userId)
         {
             return await dbContext.Assets
                 .Include(a => a.Project)
@@ -58,6 +58,13 @@ namespace AssetLibrary.Data.Repositories
             return await dbContext.Assets
                 .Include(a => a.Revisions)
                 .FirstOrDefaultAsync(a => a.AssetId == assetId && a.OwnerId == userId && !a.IsDeleted);
+        }
+
+        public async Task<Asset?> GetDeletedWithRevisionsForUserAsync(int assetId, int userId)
+        {
+            return await dbContext.Assets
+                .Include(a => a.Revisions)
+                .FirstOrDefaultAsync(a => a.AssetId == assetId && a.OwnerId == userId && a.IsDeleted);
         }
     }
 }

@@ -9,8 +9,9 @@ namespace AssetLibrary.Data.Repositories.Contracts
         Task<Asset?> GetForUserWithProjectsAndCurrentRevisionAsNoTrackingAsync(int assetId, int userId);
 
         Task<Asset?> GetForUserAsync(int assetId, int userId);
-        Task<Asset?> GetForDeleteViewModel(int assetId, int userId);
+        Task<Asset?> GetForDeleteViewModelAsync(int assetId, int userId);
         Task<Asset?> GetWithRevisionsForUserAsync(int assetId, int userId);
+        Task<Asset?> GetDeletedWithRevisionsForUserAsync(int assetId, int userId);
 
     }
 }

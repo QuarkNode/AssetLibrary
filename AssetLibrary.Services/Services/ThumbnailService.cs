@@ -1,22 +1,28 @@
 ﻿
 namespace AssetLibrary.Services.Services
 {
-    using AssetLibrary.Data;
+    using AssetLibrary.Data.Repositories.Contracts;
     using AssetLibrary.Services.Contracts;
     using AssetLibrary.Services.Models;
-    using Microsoft.EntityFrameworkCore;
 
     public class ThumbnailService : IThumbnailService
     {
-        private readonly AssetLibraryDbContext dbContext;
         private readonly IFileStorageService fileStorageService;
         private readonly IThumbnailRendererService thumbnailRenderer;
+        private readonly IProjectRepository projectRepository;
+        private readonly IRevisionRepository revisionRepository;
 
-        public ThumbnailService(AssetLibraryDbContext dbContext, IFileStorageService fileStorageService, IThumbnailRendererService thumbnailRenderer)
+        public ThumbnailService(
+            IFileStorageService fileStorageService,
+            IThumbnailRendererService thumbnailRenderer,
+            IProjectRepository projectRepository,
+            IRevisionRepository revisionRepository
+            )
         {
-            this.dbContext = dbContext;
             this.fileStorageService = fileStorageService;
             this.thumbnailRenderer = thumbnailRenderer;
+            this.projectRepository = projectRepository;
+            this.revisionRepository = revisionRepository;
         }
 
 
@@ -32,9 +38,7 @@ namespace AssetLibrary.Services.Services
 
         public async Task<string> SaveAssetThumbnailAsync(int revisionId, ThumbnailUpload thumbnail)
         {
-            var revision = await this.dbContext.Revisions
-                .Include(r => r.Asset)
-                .FirstOrDefaultAsync(r => r.RevisionId == revisionId);
+            var revision = await revisionRepository.GetForThumbnailUpdateAsync(revisionId);
 
             if (revision == null)
             {
@@ -49,7 +53,7 @@ namespace AssetLibrary.Services.Services
                 revision.ThumbnailPath = newPath;
                 revision.ThumbnailGeneratedOn = DateTime.UtcNow;
 
-                await dbContext.SaveChangesAsync();
+                await revisionRepository.SaveChangesAsync();
             }
             catch
             {
@@ -67,8 +71,7 @@ namespace AssetLibrary.Services.Services
 
         public async Task<string> SaveProjectThumbnailAsync(int projectId, ThumbnailUpload thumbnail)
         {
-            var project = await this.dbContext.Projects
-                .FirstOrDefaultAsync(p => p.ProjectId == projectId);
+            var project = await projectRepository.GetForThumbnailUpdateAsync(projectId);
 
             if (project == null)
             {
@@ -76,13 +79,15 @@ namespace AssetLibrary.Services.Services
             }
 
             string? oldPath = project.ThumbnailPath;
+
             string newPath = await SaveThumbnailFileAsync(thumbnail, $"projects/{projectId}/thumbnails");
 
             try
             {
                 project.ThumbnailPath = newPath;
+                project.ThumbnailGeneratedOn = DateTime.UtcNow;
 
-                await dbContext.SaveChangesAsync();
+                await projectRepository.SaveChangesAsync();
             }
             catch
             {
@@ -100,8 +105,7 @@ namespace AssetLibrary.Services.Services
 
         public async Task ClearProjectThumbnailAsync(int projectId)
         {
-            var project = await dbContext.Projects
-                .FirstOrDefaultAsync(p => p.ProjectId == projectId);
+            var project = await projectRepository.GetForThumbnailUpdateAsync(projectId);
 
             if (project == null)
             {
@@ -113,7 +117,7 @@ namespace AssetLibrary.Services.Services
             project.ThumbnailPath = null;
             project.ThumbnailGeneratedOn = null;
 
-            await dbContext.SaveChangesAsync();
+            await projectRepository.SaveChangesAsync();
 
             if (!string.IsNullOrWhiteSpace(oldPath))
             {
@@ -134,14 +138,14 @@ namespace AssetLibrary.Services.Services
 
             return await fileStorageService.SaveAsync(thumbnail.Content, thumbnail.FileName, subFolder);
         }
-        public void DeleteThumbnail(string? relativePath)
+        public bool DeleteThumbnail(string? relativePath)
         {
             if (string.IsNullOrWhiteSpace(relativePath))
             {
-                return;
+                return true;
             }
 
-            fileStorageService.DeleteFile(relativePath);
+            return fileStorageService.DeleteFile(relativePath);
         }
     }
 }

@@ -2,6 +2,18 @@
 {
     public class ViewModelValidation
     {
+        /* User Begin */
+
+        public const int UserUsernameMaxLength = 50;
+
+        public const int UserFirstNameMaxLength = 50;
+        public const int UserLastNameMaxLength = 50;
+
+        public const int UserCountryMaxLength = 200;
+        public const int UserCityMaxLength = 200;
+
+        /* User Ending */
+
         /* Asset Begin */
         public const int AssetNameMinLength = 1;
         public const int AssetNameMaxLength = 100;
@@ -47,6 +59,7 @@
         /* Home End */
 
         /* Revision Begin */
+
         public const int RevisionAddChangeNotesMaxLength = 150;
 
         /* Revision End */

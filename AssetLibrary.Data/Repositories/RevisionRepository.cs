@@ -18,6 +18,37 @@ namespace AssetLibrary.Data.Repositories
                 .FirstOrDefaultAsync(r => r.AssetId == assetId && r.Asset.OwnerId == userId && !r.Asset.IsDeleted && r.RevisionId == r.Asset.CurrentRevisionId);
         }
 
+        public async Task<Revision?> GetCurrentRevisionForDeletedAssetAsync(int assetId, int userId)
+        {
+            return await dbContext.Revisions
+                .AsNoTracking()
+                .Where(r =>
+                    r.AssetId == assetId &&
+                    r.Asset.CurrentRevisionId == r.RevisionId &&
+                    r.Asset.IsDeleted &&
+                    r.Asset.Project.IsDeleted &&
+                    r.Asset.Project.OwnerId == userId)
+                .FirstOrDefaultAsync();
+        }
+
+        public async Task<Revision?> GetForDeletedAssetByUserAsync(int revisionId, int userId)
+        {
+            return await dbContext.Revisions
+                .AsNoTracking()
+                .Where(r =>
+                    r.RevisionId == revisionId &&
+                    r.Asset.IsDeleted &&
+                    r.Asset.Project.IsDeleted &&
+                    r.Asset.Project.OwnerId == userId)
+                .FirstOrDefaultAsync();
+        }
+
+        public async Task<Revision?> GetForThumbnailUpdateAsync(int revisionId)
+        {
+            return await dbContext.Revisions
+                .FirstOrDefaultAsync(r => r.RevisionId == revisionId);
+        }
+
         public async Task<Revision?> GetForUserAsNoTrackingAsync(int revisionId, int userId)
         {
             return await dbContext.Revisions

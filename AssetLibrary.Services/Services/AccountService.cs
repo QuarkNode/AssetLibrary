@@ -5,6 +5,7 @@
     using AssetLibrary.Services.Models.Account;
     using Microsoft.AspNetCore.Identity;
 
+    using static AssetLibrary.Data.Common.CommonApplicationConstants;
     public class AccountService : IAccountService
     {
         private readonly UserManager<User> userManager;
@@ -29,16 +30,23 @@
         {
             User user = CreateUser(model);
 
-            var identityResult = await this.userManager.CreateAsync(user, model.Password);
+            var result = await userManager.CreateAsync(user, model.Password);
 
-            if (!identityResult.Succeeded)
+            if (result.Succeeded)
             {
-                return identityResult;
+                return result;
             }
 
-            await this.signInManager.SignInAsync(user, isPersistent: false);
+            result = await userManager.AddToRoleAsync(user, UserRole);
 
-            return IdentityResult.Success;
+            if (!result.Succeeded)
+            {
+                await userManager.DeleteAsync(user);
+                return result;
+            }
+
+            await signInManager.SignInAsync(user, isPersistent: false);
+            return result;
         }
 
         public async Task LogoutAsync()

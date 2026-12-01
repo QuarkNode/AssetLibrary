@@ -16,7 +16,7 @@
         public Task<EditAssetViewModel?> GetEditFormAsync(int assetId, int userId);
         public Task<bool> EditAsync(EditAssetViewModel model, int userId);
         public Task<IEnumerable<SelectListItem>> GetMaterialsAsync();
-        public Task<IEnumerable<SelectListItem>> GetProjectsAsync();
+        public Task<IEnumerable<SelectListItem>> GetProjectsAsync(int userId);
         public Task<ReplaceAssetFileViewModel?> GetReplaceAssetFileViewModelAsync(int assetId, int userId);
         public Task<bool> ReplaceAssetFileAsync(int assetId, int userId, ReplaceAssetFileViewModel model, ThumbnailUpload? thumbnail);
         public Task<bool> DeleteAssetPermanently(int id, int userId);

@@ -10,7 +10,6 @@
     using AssetLibrary.Services.Models.Project;
 
     using Microsoft.AspNetCore.Mvc.Rendering;
-    using Microsoft.EntityFrameworkCore;
     using Microsoft.Extensions.Logging;
     using static AssetLibrary.Data.Common.ViewModelValidation;
 
@@ -43,11 +42,9 @@
             this.thumbnailService = thumbnailService;
         }
 
-        // Test the implemented repositories <-- To-Do
-
-        public async Task<ProjectDetailsViewModel?> GetDetailsAsync(int projectId)
+        public async Task<ProjectDetailsViewModel?> GetDetailsAsync(int projectId, int userId)
         {
-            var project = await projectRepository.GetDetailsByIdAsync(projectId);
+            var project = await projectRepository.GetProjectDetailsByIdAndUserAsNoTrackingAsync(projectId, userId);
 
             if (project == null)
             {
@@ -94,9 +91,9 @@
             return model;
         }
 
-        public async Task<UploadAssetViewModel> GetUploadAssetViewModelAsync()
+        public async Task<UploadAssetViewModel> GetUploadAssetViewModelAsync(int userId)
         {
-            var projects = await projectRepository.GetAllExistingAsync();
+            var projects = await projectRepository.GetByUserIdAndOrderedByNameAsNoTrackingAsync(userId);
             var materials = await materialRepository.GetAllAsync();
 
             var model = new UploadAssetViewModel
@@ -125,6 +122,13 @@
 
         public async Task ProcessAssetUploadViewModelAsync(AddAssetViewModel model, ThumbnailUpload? thumbnail, int userId)
         {
+            bool userOwnsProject = await projectRepository.ExistsAndBelongsToUserAsync(model.ProjectId, userId);
+
+            if (!userOwnsProject)
+            {
+                throw new InvalidOperationException("Project not found.");
+            }
+
             Asset asset = new Asset
             {
                 ProjectId = model.ProjectId,
@@ -166,19 +170,15 @@
             await projectRepository.SaveChangesAsync();
             await TrySaveThumbnailAsync(thumbnail, revision);
         }
+
         public async Task<int> ProcessAssetUploadViewModelAsync(UploadAssetViewModel viewModel, ThumbnailUpload? thumbnail, int userId)
         {
-            int count = await projectRepository.CountByOwnerAsync(userId);
-
-            if (count >= ProjectsMaxLength)
-            {
-                throw new ProjectLimitExceededException(ProjectsMaxLength);
-            }
-
             int projectId;
 
             if (viewModel.IsNewProject)
             {
+                int count = await projectRepository.CountByOwnerAsync(userId);
+
                 if (count >= ProjectsMaxLength)
                 {
                     throw new ProjectLimitExceededException(ProjectsMaxLength);
@@ -200,7 +200,7 @@
                     throw new InvalidOperationException("Project not found.");
                 }
 
-                projectId = viewModel.ProjectId!.Value;
+                projectId = viewModel.ProjectId.Value;
             }
 
             Asset newAsset = CreateNewAsset(viewModel, userId, projectId);
@@ -208,13 +208,9 @@
             assetRepository.Add(newAsset);
             await projectRepository.SaveChangesAsync();
 
-            // File Creation
-
             string subFolder = $"assets/{newAsset.AssetId}";
             string relativeFilePath = await fileStorageService.SaveAsync(viewModel.File, subFolder);
             string extension = Path.GetExtension(viewModel.File.FileName).ToLowerInvariant();
-
-            // File Creation
 
             Revision revision = CreateNewRevision(viewModel, userId, newAsset, relativeFilePath, extension);
 
@@ -232,7 +228,7 @@
 
         public async Task<string?> GetProjectNameAsync(int routeProjectId, int userId)
         {
-            string? projectName = await projectRepository.GetProjectNameAsync(routeProjectId, userId);
+            string? projectName = await projectRepository.GetProjectNameAsNoTrackingAsync(routeProjectId, userId);
 
             if (projectName == null)
             {
@@ -244,7 +240,7 @@
 
         public async Task<bool> DeleteProjectAsync(int projectId, int userId)
         {
-            var project = await projectRepository.GetByIdAndUserIdAsync(projectId, userId);
+            var project = await projectRepository.GetByIdAndUserAsync(projectId, userId);
 
             if (project == null)
             {
@@ -269,7 +265,12 @@
 
         public async Task<EditProjectViewModel?> GetEditFormAsync(int projectId, int userId)
         {
-            var project = await projectRepository.GetByIdAndUserIdAsync(projectId, userId);
+            var project = await projectRepository.GetByIdAndUserAsync(projectId, userId);
+
+            if (project == null)
+            {
+                return null;
+            }
 
             var model = new EditProjectViewModel
             {
@@ -284,7 +285,7 @@
 
         public async Task<bool> EditAsync(EditProjectViewModel model, int userId)
         {
-            var project = await projectRepository.GetByIdAndUserIdAsync(model.ProjectId, userId);
+            var project = await projectRepository.GetByIdAndUserAsync(model.ProjectId, userId);
 
             if (project == null)
             {
@@ -299,6 +300,11 @@
             await projectRepository.SaveChangesAsync();
 
             return true;
+        }
+
+        public async Task<List<string>?> GetProjectModelPathsAsync(int projectId, int userId)
+        {
+            return await projectRepository.GetModelPathsAsync(projectId, userId);
         }
 
         // Methods
@@ -318,6 +324,7 @@
                 logger.LogWarning(ex, "Failed to save thumbnail for revision {RevisionId}", revision.RevisionId);
             }
         }
+
         private static Project CreateNewProject(UploadAssetViewModel viewModel, int userId)
         {
             return new()
@@ -329,6 +336,7 @@
                 CreatedOn = DateTime.UtcNow
             };
         }
+
         private static Asset CreateNewAsset(UploadAssetViewModel viewModel, int userId, int projectId)
         {
             return new Asset
@@ -345,6 +353,7 @@
 
             };
         }
+
         private static Revision CreateNewRevision(UploadAssetViewModel viewModel, int userId, Asset newAsset, string relativeFilePath, string extension)
         {
             return new()
@@ -360,22 +369,6 @@
                 ChangeNotes = "Initial upload"
             };
         }
-        public async Task<List<string>?> GetProjectModelPathsAsync(int projectId, int userId)
-        {
-            var project = await dbContext.Projects
-                .Where(p => p.ProjectId == projectId
-                        && p.OwnerId == userId
-                        && !p.IsDeleted)
-                .Select(p => new
-                {
-                    ModelPaths = p.Assets
-                 .Where(a => !a.IsDeleted && a.CurrentRevision != null)
-                 .Select(a => a.CurrentRevision!.FilePath)
-                 .ToList()
-                })
-         .FirstOrDefaultAsync();
 
-            return project?.ModelPaths;
-        }
     }
 }

@@ -1,6 +1,5 @@
 ﻿namespace AssetLibrary.Services.Services
 {
-    using AssetLibrary.Data;
     using AssetLibrary.Data.Models;
     using AssetLibrary.Data.Repositories.Contracts;
     using AssetLibrary.Services.Contracts;
@@ -12,7 +11,6 @@
 
     public class AssetService : IAssetService
     {
-        //private readonly AssetLibraryDbContext dbContext;
         private readonly IFileStorageService fileStorageService;
         private readonly IThumbnailService thumbnailService;
         private readonly IProjectRepository projectRepository;
@@ -20,7 +18,7 @@
         private readonly IRevisionRepository revisionRepository;
         private readonly IMaterialRepository materialRepository;
         private readonly ILogger<AssetService> logger;
-        public AssetService(AssetLibraryDbContext dbContext,
+        public AssetService(
             IFileStorageService fileStorageService,
             IThumbnailService thumbnailService,
             IProjectRepository projectRepository,
@@ -83,7 +81,7 @@
         }
         public async Task<DeleteAssetViewModel?> GetDeleteAssetViewModelAsync(int assetId, int userId)
         {
-            var asset = await assetRepository.GetForDeleteViewModel(assetId, userId);
+            var asset = await assetRepository.GetForDeleteViewModelAsync(assetId, userId);
 
             if (asset == null)
             {
@@ -103,13 +101,18 @@
         {
             var revision = await revisionRepository.GetForUserWithAssetAsync(revisionId, userId);
 
+            if (revision == null)
+            {
+                return null;
+            }
+
             return new RevisionFileViewModel
             {
                 RevisionId = revision.RevisionId!,
                 AssetId = revision.Asset.AssetId,
                 FilePath = revision.FilePath,
                 ThumbnailPath = revision.ThumbnailPath ?? string.Empty,
-                OriginalFIleName = revision.OriginalFileName,
+                OriginalFileName = revision.OriginalFileName,
                 FileExtension = revision.FileExtension
             };
         }
@@ -129,7 +132,7 @@
                 AssetId = revision.AssetId,
                 FilePath = revision.FilePath,
                 ThumbnailPath = revision.ThumbnailPath ?? string.Empty,
-                OriginalFIleName = revision.OriginalFileName,
+                OriginalFileName = revision.OriginalFileName,
                 FileExtension = revision.FileExtension
             };
         }
@@ -175,7 +178,7 @@
                 AssetId = asset.AssetId,
                 ProjectId = asset.ProjectId,
                 AssetName = asset.AssetName,
-                NextRevisionNumber = (asset.Revisions.Max(r => (int?)r.RevisionNumber) ?? 0) + 1
+                NextRevisionNumber = await GetNextRevisionNumberAsync(asset.AssetId)
             };
         }
 
@@ -253,7 +256,7 @@
             }
 
             var materials = await materialRepository.GetAllAsync();
-            var projects = await projectRepository.GetAllExistingAsync();
+            var projects = await projectRepository.GetAllExistingAsNoTrackingAsync();
 
             result.Materials = materials
                 .Select(m => new SelectListItem
@@ -313,15 +316,17 @@
             });
         }
 
-        public async Task<IEnumerable<SelectListItem>> GetProjectsAsync()
+        public async Task<IEnumerable<SelectListItem>> GetProjectsAsync(int userId)
         {
-            var projects = await projectRepository.GetAllExistingAsync();
+            var projects = await projectRepository.GetAllExistingAsNoTrackingAsync();
 
-            return projects.Select(p => new SelectListItem
-            {
-                Value = p.ProjectId.ToString(),
-                Text = p.ProjectName
-            });
+            return projects
+                .Where(p => p.OwnerId == userId && !p.IsDeleted)
+                .Select(p => new SelectListItem
+                {
+                    Value = p.ProjectId.ToString(),
+                    Text = p.ProjectName
+                });
         }
 
         public async Task<ReplaceAssetFileViewModel?> GetReplaceAssetFileViewModelAsync(int assetId, int userId)
@@ -419,33 +424,47 @@
                 return false;
             }
 
-            var filePaths = asset.Revisions
+            var revisions = asset.Revisions.ToList();
+
+            var filePaths = revisions
                 .Select(r => r.FilePath)
                 .ToList();
 
-            var thumbnailPaths = asset.Revisions
-                .Where(r => !string.IsNullOrEmpty(r.ThumbnailPath))
+            var thumbnailPaths = revisions
                 .Select(r => r.ThumbnailPath)
+                .Where(p => !string.IsNullOrWhiteSpace(p))
                 .ToList();
 
-            asset.CurrentRevisionId = null;
-            await assetRepository.SaveChangesAsync();
-            revisionRepository.RemoveRange(asset.Revisions);
-            assetRepository.Remove(asset);
-
-
-            await assetRepository.SaveChangesAsync();
-
+            bool allFilesDeleted = true;
 
             foreach (var path in filePaths)
             {
-                fileStorageService.DeleteFile(path);
+                if (!fileStorageService.DeleteFile(path))
+                {
+                    allFilesDeleted = false;
+                }
             }
 
             foreach (var path in thumbnailPaths)
             {
-                thumbnailService.DeleteThumbnail(path);
+                if (!thumbnailService.DeleteThumbnail(path))
+                {
+                    allFilesDeleted = false;
+                }
             }
+
+            if (!allFilesDeleted)
+            {
+                return false;
+            }
+
+            asset.CurrentRevisionId = null;
+            await assetRepository.SaveChangesAsync();
+
+            revisionRepository.RemoveRange(revisions);
+            assetRepository.Remove(asset);
+
+            await assetRepository.SaveChangesAsync();
 
             return true;
         }
