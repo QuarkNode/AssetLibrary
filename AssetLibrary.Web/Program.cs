@@ -82,13 +82,15 @@ namespace AssetLibrary
             app.MapControllerRoute(
                 name: "default",
                 pattern: "{controller=Home}/{action=Index}/{id?}");
+
             await app.StartAsync();
 
             using (var scope = app.Services.CreateScope())
             {
+                await DbSeeder.SeedAsync(scope.ServiceProvider, app.Urls.First());
+
                 await IdentitySeeder.SeedAsync(scope.ServiceProvider);
 
-                await DbSeeder.SeedAsync(scope.ServiceProvider, app.Urls.First());
             }
 
             await app.WaitForShutdownAsync();

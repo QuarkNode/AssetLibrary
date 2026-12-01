@@ -62,6 +62,7 @@ namespace AssetLibrary.Controllers
                 return NotFound();
             }
 
+            TempData["SuccessMessage"] = "Download of Revision successful.";
             return PhysicalFile(fullPath, "application/octet-stream", revision.OriginalFileName);
         }
 
@@ -332,6 +333,7 @@ namespace AssetLibrary.Controllers
                 return NotFound();
             }
 
+            TempData["SuccessMessage"] = "Revision added successfully.";
             return RedirectToAction(nameof(Details), new { id = model.AssetId, updateThumbnail = true });
         }
     }

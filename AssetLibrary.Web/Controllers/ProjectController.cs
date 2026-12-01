@@ -138,6 +138,7 @@
                 return NotFound();
             }
 
+            TempData["SuccessMessage"] = "Project has been updated successfully.";
             return RedirectToAction(nameof(Details), new { id = model.ProjectId });
         }
 
@@ -179,6 +180,7 @@
             {
                 int projectId = await projectService.ProcessAssetUploadViewModelAsync(viewModel, thumbnail, User.GetRequiredUserId());
 
+                TempData["SuccessMessage"] = "New Project created successfully.";
                 return RedirectToAction("Details", "Project", new { id = projectId, updateThumbnail = true });
             }
             catch (ProjectLimitExceededException ex)
@@ -252,6 +254,8 @@
                 }
 
                 await projectService.ProcessAssetUploadViewModelAsync(model, thumbnail, User.GetRequiredUserId());
+
+                TempData["SuccessMessage"] = "Asset uploaded successfully.";
                 return RedirectToAction("Details", "Project", new { id = model.ProjectId, updateThumbnail = true });
             }
             catch (Exception)

@@ -36,6 +36,7 @@
                 return View(model);
             }
 
+            TempData["SuccessMessage"] = "Successfully logged in!";
             return RedirectToAction("Index", "Home");
         }
 
@@ -65,6 +66,7 @@
                 return View(model);
             }
 
+            TempData["SuccessMessage"] = "Successfully created an account!";
             return RedirectToAction("Index", "Home");
         }
 
@@ -76,6 +78,7 @@
         {
             await accountService.LogoutAsync();
 
+            TempData["SuccessMessage"] = "Successfully logged out!";
             return RedirectToAction(nameof(Login));
         }
     }

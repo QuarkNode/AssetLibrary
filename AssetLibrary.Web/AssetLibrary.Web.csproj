@@ -28,10 +28,6 @@
   </ItemGroup>
 
   <ItemGroup>
-    <None Include="appsettings.Staging.json" />
-  </ItemGroup>
-
-  <ItemGroup>
     <Folder Include="wwwroot\uploads\" />
   </ItemGroup>
 
