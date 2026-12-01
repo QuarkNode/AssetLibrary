@@ -30,23 +30,29 @@
         {
             User user = CreateUser(model);
 
-            var result = await userManager.CreateAsync(user, model.Password);
+            var createResult = await userManager.CreateAsync(user, model.Password);
 
-            if (result.Succeeded)
+            if (!createResult.Succeeded)
             {
-                return result;
+                return createResult;
             }
 
-            result = await userManager.AddToRoleAsync(user, UserRole);
+            var roleResult = await userManager.AddToRoleAsync(user, UserRole);
 
-            if (!result.Succeeded)
+            if (!roleResult.Succeeded)
             {
-                await userManager.DeleteAsync(user);
-                return result;
+                var deleteResult = await userManager.DeleteAsync(user);
+
+                if (!deleteResult.Succeeded)
+                {
+                    return IdentityResult.Failed(
+                        roleResult.Errors.Concat(deleteResult.Errors).ToArray());
+                }
+
+                return roleResult;
             }
 
-            await signInManager.SignInAsync(user, isPersistent: false);
-            return result;
+            return IdentityResult.Success;
         }
 
         public async Task LogoutAsync()
