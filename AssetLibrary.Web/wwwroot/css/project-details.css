@@ -127,6 +127,7 @@
     cursor: pointer;
     overflow: visible; /* Prevents dropdown menu clipping */
     transition: border-color 0.15s ease, transform 0.15s ease, box-shadow 0.15s ease;
+    min-width: 0; /* Ensures proper text truncation */
 }
 
     .asset-card:hover {
@@ -180,6 +181,8 @@
     font-weight: 600;
     margin: 0;
     color: #1C1E21;
+    min-width: 0;
+    overflow-wrap: anywhere;
 }
 
 .asset-material {

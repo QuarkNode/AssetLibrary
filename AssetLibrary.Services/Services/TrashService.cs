@@ -130,7 +130,7 @@
             project.IsDeleted = false;
             project.DeletedOn = null;
 
-            foreach (var asset in project.Assets.Where(a => a.IsDeleted && a.DeletedOn == project.DeletedOn))
+            foreach (var asset in project.Assets)
             {
                 asset.IsDeleted = false;
                 asset.DeletedOn = null;

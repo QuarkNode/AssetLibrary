@@ -25,8 +25,7 @@
 
             viewModel.IsLoggedIn = true;
 
-            var projects = await projectRepository
-                .GetByUserIdAndOrderedByNameAsNoTrackingAsync(userId.Value);
+            var projects = await projectRepository.GetByUserIdAndOrderedByNameAsNoTrackingAsync(userId.Value);
 
             viewModel.Projects = projects.Select(p => new ProjectCardViewModel
             {

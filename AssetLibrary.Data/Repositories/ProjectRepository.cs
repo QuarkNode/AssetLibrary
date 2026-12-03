@@ -47,6 +47,7 @@ namespace AssetLibrary.Data.Repositories
         {
             return await dbContext.Projects
                 .AsNoTracking()
+                .Include(a => a.Assets)
                 .Where(p => p.OwnerId == userId && !p.IsDeleted)
                 .OrderBy(p => p.ProjectName)
                 .ToListAsync();

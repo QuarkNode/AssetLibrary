@@ -147,6 +147,7 @@ namespace AssetLibrary.Controllers
         // Receives the ViewModel and POSTs the new update to Asset.
 
         [HttpPost]
+        [ValidateAntiForgeryToken]
         public async Task<IActionResult> Edit(EditAssetViewModel model)
         {
 

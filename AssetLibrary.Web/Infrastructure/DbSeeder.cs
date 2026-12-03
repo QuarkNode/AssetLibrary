@@ -34,7 +34,7 @@ public static class DbSeeder
                 CompanyName = "AssetLibrary Company",
                 FirstName = "Demo",
                 LastName = "User",
-                UserName = "user@example.com",
+                UserName = "user",
                 DateOfBirth = new DateTime(2000, 01, 01),
                 Gender = Gender.Male,
                 City = "Plovdiv",
@@ -55,11 +55,11 @@ public static class DbSeeder
 
         var project = new Project
         {
-            ProjectName = "Dome Project - Mock Presentation",
+            ProjectName = "3M MR1 Roller Assembly",
             Owner = user,
             CreatedOn = DateTime.UtcNow,
             Status = Status.Draft,
-            Description = "A mock presentation project for showcasing the dome concept and its related assets."
+            Description = "Detailed 3D CAD assembly of the 3M MR1 Roller mechanism."
         };
 
         context.Projects.Add(project);
@@ -96,7 +96,7 @@ public static class DbSeeder
             {
                 ProjectId = project.ProjectId,
                 AssetName = Path.GetFileNameWithoutExtension(file),
-                PartNumber = $"DOME-{number:D3}",
+                PartNumber = $"3M-{number:D3}",
                 Description = "Seeded asset.",
                 MaterialId = material[0].MaterialId,
                 OwnerId = user.Id,

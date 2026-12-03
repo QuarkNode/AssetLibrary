@@ -11,6 +11,7 @@ namespace AssetLibrary.Web.Extensions
             contentTypeProvider.Mappings[".obj"] = "application/octet-stream";
             contentTypeProvider.Mappings[".stl"] = "application/octet-stream";
             contentTypeProvider.Mappings[".fbx"] = "application/octet-stream";
+            contentTypeProvider.Mappings[".exr"] = "application/octet-stream";
 
             app.UseStaticFiles(new StaticFileOptions
             {

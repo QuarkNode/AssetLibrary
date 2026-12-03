@@ -19,7 +19,6 @@ namespace AssetLibrary.Web.Infrastructure
 
             string[] roles = { UserRole, AdminRole };
 
-            // Create roles if they don't exist.
             foreach (var role in roles)
             {
                 if (!await roleManager.RoleExistsAsync(role))
@@ -35,7 +34,6 @@ namespace AssetLibrary.Web.Infrastructure
                 }
             }
 
-            // Assign the User role to existing accounts without a role.
             var users = userManager.Users.ToList();
 
             foreach (var user in users)
@@ -52,8 +50,6 @@ namespace AssetLibrary.Web.Infrastructure
                     }
                 }
             }
-
-            // Create the initial administrator if enabled.
             if (options.CreateAdministrator)
             {
                 await CreateAdministratorAsync(userManager, options.Administrator);

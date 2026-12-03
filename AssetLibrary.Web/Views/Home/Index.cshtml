@@ -34,7 +34,6 @@
                 @foreach (var project in Model.Projects)
                 {
                     <div class="col-sm-6 col-lg-4">
-                        <!-- Custom classes from CSS file -->
                         <div class="card project-card h-100 position-relative">
 
                             <div class="project-thumb position-relative">
@@ -53,7 +52,6 @@
                                     }
                                 </div>
 
-                                <!-- Three dot Dropdown Menu -->
                                 <div class="dropdown position-absolute top-0 end-0 m-2" style="z-index: 10;">
                                     <button class="btn btn-sm btn-light shadow-sm dropdown-toggle-btn"
                                             type="button"
@@ -83,7 +81,6 @@
 
                             <div class="card-body">
                                 <h5 class="card-title mb-1 fw-bold">
-                                    <!-- Stretched-link leverages your card's custom CSS behavior while using proper ASP.NET Core routing -->
                                     <a asp-controller="Project" asp-action="Details" asp-route-id="@project.ProjectId"
                                        class="text-decoration-none text-dark stretched-link">
                                         @project.ProjectName

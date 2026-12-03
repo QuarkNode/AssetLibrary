@@ -1,4 +1,3 @@
-
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 
@@ -15,11 +14,15 @@ let projectionMode = 'perspective';
 let renderer;
 let controls;
 let currentModel = null;
-let animationId;
+let animationId = null;
 let initialCameraPosition;
 let isWireframe = false;
 let gridHelper;
 let isGridVisible = false;
+
+// Incremented for every model load request, so a slow, outdated response
+// can never replace a newer one.
+let loadRequestId = 0;
 
 const container = document.getElementById('modelViewerContainer');
 const modalElement = document.getElementById('modelViewerModal');
@@ -82,7 +85,7 @@ function initialiseViewer() {
     controls.enableDamping = true;
 
     updateProjectionButton();
-    animate();
+    startAnimation();
 }
 
 function animate() {
@@ -90,6 +93,75 @@ function animate() {
 
     controls.update();
     renderer.render(scene, camera);
+}
+
+// Safe to call repeatedly; only one render loop ever runs.
+function startAnimation() {
+    if (animationId === null && renderer) {
+        animate();
+    }
+}
+
+// Stop rendering while the modal is hidden, so the GPU is not busy
+// drawing a viewer nobody can see.
+function stopAnimation() {
+    if (animationId !== null) {
+        cancelAnimationFrame(animationId);
+        animationId = null;
+    }
+}
+
+// Release the GPU memory (geometry, materials, textures) used by a model.
+function disposeObject(object) {
+    object.traverse(child => {
+
+        if (!child.isMesh) return;
+
+        child.geometry?.dispose();
+
+        const materials = Array.isArray(child.material)
+            ? child.material
+            : [child.material];
+
+        materials.forEach(material => {
+
+            if (!material) return;
+
+            Object.values(material).forEach(value => {
+                if (value && value.isTexture) {
+                    value.dispose();
+                }
+            });
+
+            material.dispose();
+        });
+    });
+}
+
+function clearCurrentModel() {
+    if (!currentModel) return;
+
+    scene.remove(currentModel);
+    disposeObject(currentModel);
+    currentModel = null;
+}
+
+// Apply the current wireframe setting to every mesh under an object.
+function applyWireframe(object) {
+    object.traverse(child => {
+
+        if (!child.isMesh) return;
+
+        const materials = Array.isArray(child.material)
+            ? child.material
+            : [child.material];
+
+        materials.forEach(material => {
+            if (material) {
+                material.wireframe = isWireframe;
+            }
+        });
+    });
 }
 
 function resizeViewer() {
@@ -142,6 +214,11 @@ function updateOrthographicFrustum() {
     orthographicCamera.bottom = -halfHeight;
     orthographicCamera.near = 0.001;
     orthographicCamera.far = 100000;
+
+    // OrbitControls zooms an orthographic camera through its zoom property.
+    // Reset it, otherwise a refit keeps the old zoom level.
+    orthographicCamera.zoom = 1;
+
     orthographicCamera.updateProjectionMatrix();
 }
 
@@ -235,6 +312,9 @@ function setCameraView(view) {
     // Preset views always use orthographic projection.
     setProjection('orthographic');
 
+    // Refit the frustum so a preset view also resets any previous zoom.
+    updateOrthographicFrustum();
+
     // Get the centre and size of the current model.
     const box = new THREE.Box3().setFromObject(currentModel);
     const center = box.getCenter(new THREE.Vector3());
@@ -288,9 +368,13 @@ function setCameraView(view) {
 modalElement.addEventListener('shown.bs.modal', () => {
     initialiseViewer();
     resizeViewer();
+    startAnimation();
 
     window.dispatchEvent(new Event('viewer-ready'));
 });
+
+// Pause rendering while the modal is closed.
+modalElement.addEventListener('hidden.bs.modal', stopAnimation);
 
 window.addEventListener('resize', resizeViewer);
 
@@ -321,17 +405,7 @@ document.getElementById('toggleWireframe').addEventListener('click', () => {
 
     isWireframe = !isWireframe;
 
-    scene.traverse((object) => {
-        if (object.isMesh) {
-            const materials = Array.isArray(object.material)
-                ? object.material
-                : [object.material];
-
-            materials.forEach((material) => {
-                material.wireframe = isWireframe;
-            });
-        }
-    });
+    applyWireframe(scene);
 
     document.getElementById('toggleWireframe').textContent =
         isWireframe ? 'Solid View' : 'Wireframe';
@@ -373,7 +447,7 @@ document.getElementById('toggleProjection')?.addEventListener('click', () => {
 });
 
 // Load a 3D model based on its file extension
-function loadModel(url, extension) {
+function loadModel(url, extension, requestId) {
     const fileExtension = extension.toLowerCase().replace('.', '');
     const statusElement = document.getElementById('viewerStatus');
 
@@ -410,11 +484,19 @@ function loadModel(url, extension) {
         url,
         function (loadedObject) {
 
-            // Remove the previously loaded model.
-            if (currentModel) {
-                scene.remove(currentModel);
-                currentModel = null;
+            // A newer asset was selected while this one was loading.
+            // Discard this result and free what it allocated.
+            if (requestId !== loadRequestId) {
+                if (fileExtension === 'stl') {
+                    loadedObject.dispose();
+                } else {
+                    disposeObject(loadedObject);
+                }
+                return;
             }
+
+            // Remove the previously loaded model.
+            clearCurrentModel();
 
             // STLLoader returns geometry rather than an Object3D.
             if (fileExtension === 'stl') {
@@ -428,6 +510,18 @@ function loadModel(url, extension) {
             } else {
                 currentModel = loadedObject;
             }
+
+            // Meshes without normals (some OBJ files) would shade black.
+            currentModel.traverse(child => {
+                if (child.isMesh &&
+                    child.geometry &&
+                    !child.geometry.attributes.normal) {
+                    child.geometry.computeVertexNormals();
+                }
+            });
+
+            // Keep the wireframe toggle in sync with the new model.
+            applyWireframe(currentModel);
 
             // Add the new model to the scene.
             scene.add(currentModel);
@@ -445,6 +539,8 @@ function loadModel(url, extension) {
 
         // Loading progress.
         function (xhr) {
+            if (requestId !== loadRequestId) return;
+
             if (statusElement && xhr.total > 0) {
                 const percentage = Math.round(
                     (xhr.loaded / xhr.total) * 100
@@ -457,6 +553,8 @@ function loadModel(url, extension) {
 
         // Loading error.
         function (error) {
+            if (requestId !== loadRequestId) return;
+
             console.error('Error loading 3D model:', error);
 
             if (statusElement) {
@@ -469,6 +567,8 @@ function loadModel(url, extension) {
 
 // Listen for a selected asset from the Razor view.
 window.addEventListener('load-asset-model', async function (event) {
+    const requestId = ++loadRequestId;
+
     const assetId = event.detail.assetId;
     const previewUrl = event.detail.previewUrl;
 
@@ -484,6 +584,12 @@ window.addEventListener('load-asset-model', async function (event) {
             });
         }
 
+        // A newer asset was selected while waiting.
+        if (requestId !== loadRequestId) return;
+
+        // Don't keep showing the previous asset while the new one loads.
+        clearCurrentModel();
+
         statusElement.textContent = 'Loading model information...';
 
         const response = await fetch(
@@ -496,11 +602,15 @@ window.addEventListener('load-asset-model', async function (event) {
 
         const modelInfo = await response.json();
 
+        if (requestId !== loadRequestId) return;
+
         statusElement.textContent = `Loading ${modelInfo.fileName}...`;
 
-        loadModel(modelInfo.url, modelInfo.extension);
+        loadModel(modelInfo.url, modelInfo.extension, requestId);
 
     } catch (error) {
+        if (requestId !== loadRequestId) return;
+
         console.error('Model preview error:', error);
         statusElement.textContent = 'Failed to load model.';
     }
