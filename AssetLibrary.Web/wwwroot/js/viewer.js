@@ -20,12 +20,54 @@ let isWireframe = false;
 let gridHelper;
 let isGridVisible = false;
 
+let matcapTexture = null;
+let matcapMaterial = null;
+let matcapLoadingPromise = null;
+
 // Incremented for every model load request, so a slow, outdated response
 // can never replace a newer one.
+
 let loadRequestId = 0;
 
 const container = document.getElementById('modelViewerContainer');
 const modalElement = document.getElementById('modelViewerModal');
+
+async function loadMatcapMaterial() {
+
+    if (matcapMaterial) {
+        return matcapMaterial;
+    }
+
+    if (!matcapLoadingPromise) {
+
+        matcapLoadingPromise = new THREE.TextureLoader()
+            .loadAsync('/images/matcaps/basic_bright.png')
+            .then(texture => {
+
+                texture.colorSpace = THREE.SRGBColorSpace;
+
+                matcapTexture = texture;
+
+                matcapMaterial = new THREE.MeshMatcapMaterial({
+                    matcap: matcapTexture,
+                    color: 0xffffff,
+                    wireframe: isWireframe
+                });
+
+                return matcapMaterial;
+            })
+            .catch(error => {
+
+                matcapLoadingPromise = null;
+
+                console.error('Failed to load MatCap texture:', error);
+
+                throw error;
+            });
+    }
+
+    return matcapLoadingPromise;
+}
 
 function initialiseViewer() {
     if (renderer) return;
@@ -111,31 +153,103 @@ function stopAnimation() {
     }
 }
 
-// Release the GPU memory (geometry, materials, textures) used by a model.
+// Dispose materials and their textures, except the shared MatCap material.
+function disposeMaterials(materials) {
+
+    const textures = new Set();
+
+    materials.forEach(material => {
+
+        if (!material || material === matcapMaterial) {
+            return;
+        }
+
+        Object.values(material).forEach(value => {
+
+            if (value?.isTexture) {
+                textures.add(value);
+            }
+
+        });
+
+    });
+
+    textures.forEach(texture => texture.dispose());
+
+    materials.forEach(material => {
+
+        if (material && material !== matcapMaterial) {
+            material.dispose();
+        }
+
+    });
+}
+
+
+// Release the GPU resources used by a model.
 function disposeObject(object) {
+
+    const geometries = new Set();
+    const materials = new Set();
+
     object.traverse(child => {
 
         if (!child.isMesh) return;
 
-        child.geometry?.dispose();
+        if (child.geometry) {
+            geometries.add(child.geometry);
+        }
 
-        const materials = Array.isArray(child.material)
+        const objectMaterials = Array.isArray(child.material)
             ? child.material
             : [child.material];
 
-        materials.forEach(material => {
-
-            if (!material) return;
-
-            Object.values(material).forEach(value => {
-                if (value && value.isTexture) {
-                    value.dispose();
-                }
-            });
-
-            material.dispose();
+        objectMaterials.forEach(material => {
+            if (material) {
+                materials.add(material);
+            }
         });
+
     });
+
+    geometries.forEach(geometry => geometry.dispose());
+
+    disposeMaterials(materials);
+}
+
+
+// Replace imported materials with the shared MatCap material.
+function applyMatcapMaterial(object) {
+
+    const originalMaterials = new Set();
+
+    object.traverse(child => {
+
+        if (!child.isMesh) return;
+
+        // Ensure geometry has normals for correct MatCap shading.
+        if (child.geometry &&
+            !child.geometry.attributes.normal) {
+
+            child.geometry.computeVertexNormals();
+        }
+
+        const oldMaterials = Array.isArray(child.material)
+            ? child.material
+            : [child.material];
+
+        oldMaterials.forEach(material => {
+            if (material) {
+                originalMaterials.add(material);
+            }
+        });
+
+        child.material = matcapMaterial;
+
+    });
+
+    // Release the imported materials after replacing them.
+    disposeMaterials(originalMaterials);
 }
 
 function clearCurrentModel() {
@@ -448,12 +562,15 @@ document.getElementById('toggleProjection')?.addEventListener('click', () => {
 
 // Load a 3D model based on its file extension
 function loadModel(url, extension, requestId) {
+
     const fileExtension = extension.toLowerCase().replace('.', '');
     const statusElement = document.getElementById('viewerStatus');
 
     let loader;
 
+    // Select the appropriate model loader.
     switch (fileExtension) {
+
         case 'obj':
             loader = new OBJLoader();
             break;
@@ -472,58 +589,85 @@ function loadModel(url, extension, requestId) {
             if (statusElement) {
                 statusElement.textContent = 'Unsupported model format.';
             }
+
             return;
     }
 
     // Show loading status.
     if (statusElement) {
-        statusElement.textContent = `Loading ${extension.toUpperCase()} model...`;
+        statusElement.textContent =
+            `Loading ${extension.toUpperCase()} model...`;
     }
 
     loader.load(
-        url,
-        function (loadedObject) {
 
-            // A newer asset was selected while this one was loading.
-            // Discard this result and free what it allocated.
+        // Model URL.
+        url,
+
+        // Successful loading.
+        async function (loadedObject) {
+
+            // STLLoader returns geometry rather than an Object3D.
+            // Convert it into a mesh.
+            const loadedModel = fileExtension === 'stl'
+                ? new THREE.Mesh(
+                    loadedObject,
+                    new THREE.MeshStandardMaterial({
+                        color: 0xaaaaaa,
+                        metalness: 0.2,
+                        roughness: 0.7
+                    })
+                )
+                : loadedObject;
+
+            // Discard outdated model requests.
             if (requestId !== loadRequestId) {
-                if (fileExtension === 'stl') {
-                    loadedObject.dispose();
-                } else {
-                    disposeObject(loadedObject);
-                }
+                disposeObject(loadedModel);
                 return;
             }
 
-            // Remove the previously loaded model.
-            clearCurrentModel();
+            // Load the shared MatCap material.
+            try {
+                await loadMatcapMaterial();
+            }
+            catch (error) {
 
-            // STLLoader returns geometry rather than an Object3D.
-            if (fileExtension === 'stl') {
-                const material = new THREE.MeshStandardMaterial({
-                    color: 0xaaaaaa,
-                    metalness: 0.2,
-                    roughness: 0.7
-                });
+                disposeObject(loadedModel);
 
-                currentModel = new THREE.Mesh(loadedObject, material);
-            } else {
-                currentModel = loadedObject;
+                if (requestId !== loadRequestId) {
+                    return;
+                }
+
+                console.error('MatCap loading failed:', error);
+
+                if (statusElement) {
+                    statusElement.textContent =
+                        'Failed to load model appearance.';
+                }
+
+                return;
             }
 
-            // Meshes without normals (some OBJ files) would shade black.
-            currentModel.traverse(child => {
-                if (child.isMesh &&
-                    child.geometry &&
-                    !child.geometry.attributes.normal) {
-                    child.geometry.computeVertexNormals();
-                }
-            });
+            // Check again because another asset may have been selected
+            // while the MatCap texture was loading.
+            if (requestId !== loadRequestId) {
+                disposeObject(loadedModel);
+                return;
+            }
 
-            // Keep the wireframe toggle in sync with the new model.
+            // Remove and dispose the previously loaded model.
+            clearCurrentModel();
+
+            // Assign the newly loaded model.
+            currentModel = loadedModel;
+
+            // Replace imported materials with the shared MatCap material.
+            applyMatcapMaterial(currentModel);
+
+            // Keep the wireframe setting synchronized.
             applyWireframe(currentModel);
 
-            // Add the new model to the scene.
+            // Add the model to the scene.
             scene.add(currentModel);
 
             // Automatically centre the camera and fit the model.
@@ -533,15 +677,20 @@ function loadModel(url, extension, requestId) {
 
             // Update status.
             if (statusElement) {
-                statusElement.textContent = 'Model loaded successfully.';
+                statusElement.textContent =
+                    'Model loaded successfully.';
             }
         },
 
         // Loading progress.
         function (xhr) {
-            if (requestId !== loadRequestId) return;
+
+            if (requestId !== loadRequestId) {
+                return;
+            }
 
             if (statusElement && xhr.total > 0) {
+
                 const percentage = Math.round(
                     (xhr.loaded / xhr.total) * 100
                 );
@@ -553,7 +702,10 @@ function loadModel(url, extension, requestId) {
 
         // Loading error.
         function (error) {
-            if (requestId !== loadRequestId) return;
+
+            if (requestId !== loadRequestId) {
+                return;
+            }
 
             console.error('Error loading 3D model:', error);
 
