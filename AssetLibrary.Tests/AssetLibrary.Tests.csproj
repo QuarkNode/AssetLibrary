@@ -11,6 +11,7 @@
   <ItemGroup>
     <PackageReference Include="coverlet.collector" Version="6.0.4" />
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.14.0" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.InMemory" Version="10.0.12" />
     <PackageReference Include="MockQueryable.Moq" Version="10.0.13" />
     <PackageReference Include="Moq" Version="4.21.0" />
     <PackageReference Include="NUnit" Version="4.3.2" />
@@ -29,8 +30,6 @@
 
   <ItemGroup>
     <Folder Include="Validation\" />
-    <Folder Include="Repositories\" />
-    <Folder Include="Requirements\Repositories\" />
   </ItemGroup>
 
 </Project>
