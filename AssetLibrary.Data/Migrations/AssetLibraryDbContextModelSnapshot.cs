@@ -155,6 +155,13 @@ namespace AssetLibrary.Data.Migrations
                     b.Property<int>("Status")
                         .HasColumnType("int");
 
+                    b.Property<DateTime?>("ThumbnailGeneratedOn")
+                        .HasColumnType("DATETIME2(3)");
+
+                    b.Property<string>("ThumbnailPath")
+                        .HasMaxLength(250)
+                        .HasColumnType("nvarchar(250)");
+
                     b.Property<DateTime?>("UpdatedOn")
                         .HasColumnType("DATETIME2(3)");
 
@@ -200,6 +207,13 @@ namespace AssetLibrary.Data.Migrations
 
                     b.Property<int>("RevisionNumber")
                         .HasColumnType("int");
+
+                    b.Property<DateTime?>("ThumbnailGeneratedOn")
+                        .HasColumnType("DATETIME2(3)");
+
+                    b.Property<string>("ThumbnailPath")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
 
                     b.Property<int>("UploadedByUserId")
                         .HasColumnType("int");
